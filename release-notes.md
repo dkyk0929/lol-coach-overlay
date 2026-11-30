@@ -1,3 +1,8 @@
+## Rift SensAI v2.6 - Live Data Dragon Champion Kits & Natural Matchup Intro
+
+- **Live Data Dragon Champion Kits**: Switched in-game champion kit fetching from the third-party Meraki feed (which lagged behind on older patches) to Riot's official Data Dragon CDN (`ddragon.leagueoflegends.com`) as the primary source, with Meraki kept as a fallback.
+- **Natural Mel & Match-Start Coaching**: Removed awkward tooltip jargon (`"refraction nova"`, `"refund mechanics"`) from Mel's rules and match-start game plans. The match-start coach now uses natural ability terms (`Q`, `W shield`, `E root`) and only brings up W's projectile destruction against lane opponents who actually use projectiles (instead of melee duelists like Fiora).
+
 ## Rift SensAI v2.5 - Patch 26.23 Sync
 
 - **Patch 26.23 Sync**: Updated in-app game rules context to **Patch 26.23 (November 17, 2026)** from Riot's official notes. Mel's numbers-only buff (Q damage, W shield and retaliation) is recorded, and her W still destroys projectiles (no reflect). Added a new recent-balance-changes list for the 26.23 Summoner's Rift buffs and nerfs (Annie, Azir, Bard, Ezreal, Galio, Gnar, K'Sante, Vi; LeBlanc, Master Yi, Syndra), the Voltaic Cyclosword nerf, and the new League Classic champion versions (Talon, Udyr, Urgot, Xerath).

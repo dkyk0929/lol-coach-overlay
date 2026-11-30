@@ -921,22 +921,7 @@ async function getMatchHistorySummary(puuid, currentChampionName) {
 }
 
 async function loadChampionMap() {
-  // Try LCU first (works offline)
-  try {
-    const list = await fetchLCU('/lol-game-data/assets/v1/champions-summary.json')
-    if (Array.isArray(list) && list.length > 10) {
-      champIdMap = {}; nameToId = {}
-      for (const c of list) {
-        if (c.id > 0) { champIdMap[c.id] = c.name; nameToId[c.name.toLowerCase()] = c.id }
-      }
-      console.log(`Champion map loaded from LCU: ${Object.keys(champIdMap).length} champs`)
-      return
-    }
-  } catch (e) {
-    console.log('LCU client not detected (normal when League is closed). Using Data Dragon champion map fallback.')
-  }
-
-  // Fallback: Riot Data Dragon CDN
+  // Always load Data Dragon first so ddVersion and nameToInternal are populated for live patch kits/items
   try {
     const versions  = await fetchJSON('https://ddragon.leagueoflegends.com/api/versions.json')
     const version   = versions[0]
@@ -950,6 +935,25 @@ async function loadChampionMap() {
       nameToInternal[c.name.toLowerCase()] = c.id  // e.g. "AurelionSol", "Belveth"
     }
     console.log(`Champion map loaded from Data Dragon ${version}: ${Object.keys(champIdMap).length} champs`)
+    return
+  } catch (e) {
+    console.log('Data Dragon champion map fetch failed, trying LCU fallback:', e.message)
+  }
+
+  // Fallback: LCU (works offline)
+  try {
+    const list = await fetchLCU('/lol-game-data/assets/v1/champions-summary.json')
+    if (Array.isArray(list) && list.length > 10) {
+      champIdMap = {}; nameToId = {}
+      for (const c of list) {
+        if (c.id > 0) {
+          champIdMap[c.id] = c.name
+          nameToId[c.name.toLowerCase()] = c.id
+          if (c.alias) nameToInternal[c.name.toLowerCase()] = c.alias
+        }
+      }
+      console.log(`Champion map loaded from LCU: ${Object.keys(champIdMap).length} champs`)
+    }
   } catch (e) {
     console.error('Champion map failed entirely:', e.message)
   }
@@ -1009,7 +1013,7 @@ async function loadItemRecipes() {
   }
 }
 
-// ── Meraki champion kit fetcher ───────────────────────────────────────────────
+// ── Champion kit fetcher (Data Dragon primary, Meraki fallback) ───────────────
 function toMerakiName(displayName) {
   // Use the accurate internal name from Data Dragon if available
   const internal = nameToInternal[displayName.toLowerCase()]
@@ -1025,15 +1029,49 @@ function cleanAbilityDesc(text) {
     .replace(/<[^>]+>/g, '')
     .replace(/\{\{[^}]*\}\}/g, '#')
     .replace(/&nbsp;/g, ' ')
+    .replace(/\b(?:a\s+)?refraction nova\b/gi, 'a protective wave')
+    .replace(/\bThe nova\b/g, 'It')
     .replace(/\s+/g, ' ')
     .trim()
 }
 
 async function fetchChampionKit(displayName) {
-  const merakiName = toMerakiName(displayName)
+  const internalName = toMerakiName(displayName)
+
+  // 1. Primary: Riot official Data Dragon CDN (always on current live patch)
+  try {
+    let version = ddVersion
+    if (!version) {
+      const versions = await fetchJSON('https://ddragon.leagueoflegends.com/api/versions.json')
+      version = versions[0]
+      ddVersion = version
+    }
+    const ddData = await fetchJSON(
+      `https://ddragon.leagueoflegends.com/cdn/${version}/data/en_US/champion/${internalName}.json`
+    )
+    const champ = ddData?.data?.[internalName] || Object.values(ddData?.data ?? {})[0]
+    if (champ && Array.isArray(champ.spells)) {
+      const fmtDesc = (name, rawDesc, label) => {
+        if (!name) return null
+        const desc = cleanAbilityDesc(rawDesc)
+        const short = desc.length > 140 ? desc.slice(0, 140) + '...' : desc
+        return short ? `${label}(${name}: ${short})` : `${label}(${name})`
+      }
+      const labels = ['Q', 'W', 'E', 'R']
+      const parts = [
+        fmtDesc(champ.passive?.name, champ.passive?.description, 'Passive'),
+        ...champ.spells.slice(0, 4).map((s, idx) => fmtDesc(s.name, s.description, labels[idx])),
+      ].filter(Boolean)
+      if (parts.length) return parts.join(' | ')
+    }
+  } catch (e) {
+    console.log(`Data Dragon kit fetch failed for ${internalName}, trying Meraki fallback:`, e.message)
+  }
+
+  // 2. Fallback: Meraki Analytics
   try {
     const data = await fetchJSON(
-      `https://cdn.merakianalytics.com/riot/lol/resources/latest/en-US/champions/${merakiName}.json`
+      `https://cdn.merakianalytics.com/riot/lol/resources/latest/en-US/champions/${internalName}.json`
     )
     const abilities = data.abilities
     if (!abilities) return null
@@ -1043,9 +1081,8 @@ async function fetchChampionKit(displayName) {
       if (!ab?.name) return null
       const raw  = ab.effects?.[0]?.description ?? ''
       const desc = cleanAbilityDesc(raw)
-      // Take up to first sentence or 80 chars
       const dot  = desc.indexOf('. ')
-      const short = dot > 0 && dot < 80 ? desc.slice(0, dot + 1) : desc.slice(0, 80)
+      const short = dot > 0 && dot < 110 ? desc.slice(0, dot + 1) : desc.slice(0, 110)
       return short ? `${label}(${ab.name}: ${short})` : `${label}(${ab.name})`
     }
 
@@ -1059,7 +1096,7 @@ async function fetchChampionKit(displayName) {
 
     return parts.length ? parts.join(' | ') : null
   } catch (e) {
-    console.log(`Meraki fetch failed for ${merakiName}:`, e.message)
+    console.log(`Meraki fetch failed for ${internalName}:`, e.message)
     return null
   }
 }
@@ -1862,7 +1899,7 @@ ipcMain.handle('ai-game-start', async (event, prompt) => {
     const isARAM = prompt.includes('ARAM')
     const baseSystem = isARAM
       ? 'You are a League of Legends coach giving an ARAM game plan on Howling Abyss at match start. Analyze the 5v5 teamfight matchup and return a JSON object with exactly two keys:\n1. "advice": A string of exactly 2 sentences: one teamfight & positioning strategy based on the champion\'s playstyle, one 5v5 win condition. DO NOT mention junglers, Scuttle Crab, Void Grubs, Dragon, Baron, or roaming under any circumstances.\n2. "targetCS": Return 0.0 for ARAM.\nReturn ONLY the JSON object. Do not include markdown formatting or wrapper text.'
-      : 'You are a League of Legends in-game coach giving a game plan at match start. Analyze the matchup and return a JSON object with exactly two keys:\n1. "advice": A string of exactly 2 sentences: one laning strategy based on the champion\'s general playstyle and matchup, one win condition. Focus on macro patterns. Avoid referencing specific ability names. If player intel with ranks is included, call out high-elo threats by name.\n2. "targetCS": A number representing the recommended target CS per minute for this matchup (e.g., between 5.0 and 9.5). Default to 7.0 if unsure.\nReturn ONLY the JSON object. Do not include markdown formatting or wrapper text.' + getGameRulesText()
+      : 'You are a League of Legends in-game coach giving a game plan at match start. Analyze the matchup and return a JSON object with exactly two keys:\n1. "advice": A string of exactly 2 sentences: one laning strategy based on the champion\'s playstyle and specific lane opponent (use natural ability keys like Q, W shield, or E root when helpful — never parrot awkward tooltip flavor words like "refraction nova" or "refund mechanics", and only mention projectile-blocking mechanics if the lane opponent actually uses projectiles), plus one macro win condition. If player intel with ranks is included, call out high-elo threats by name.\n2. "targetCS": A number representing the recommended target CS per minute for this matchup (e.g., between 5.0 and 9.5). Default to 7.0 if unsure.\nReturn ONLY the JSON object. Do not include markdown formatting or wrapper text.' + getGameRulesText()
 
     const responseText = await callAI({
       systemText: baseSystem,

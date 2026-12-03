@@ -18,8 +18,10 @@ Jungler status with time since last seen, CS and gold deltas, objective countdow
 
 ![Dashboard window showing jungler status, CS and gold, an objective countdown and the alert feed](docs/screenshots/dashboard.png)
 
-### Match Scout: know the lobby before the first minion spawns
+### Match Scout (optional, needs a Riot API key)
 Rank, last-8 form and win rate on the champion each player locked in, for all 10 players, sorted by lane. Hover a form ring for the per-game breakdown. Drag a card to fix the lane order if the game gets one wrong.
+
+> **Heads up:** Match Scout needs a Riot Developer API key, and personal keys expire every 24 hours. We haven't been approved for a permanent production key, so this feature is limited for now and the rest of the app works without it.
 
 ![Match Scout panel showing rank and recent form for all 10 players](docs/screenshots/match-scout.png)
 
@@ -42,7 +44,7 @@ Three AI champion recommendations based on your role, the enemy picks, your alli
 - **Fast updates**: the game is polled every 500 ms, and alerts and voice callouts appear straight away.
 
 **Before and after the game**
-- **Match Scout** (F10): rank, form and champion-specific record for everyone in the match.
+- **Match Scout** (F10, optional): rank, form and champion-specific record for everyone in the match. Needs a Riot Developer API key that expires every 24 hours.
 - **Champ select picks**: AI recommendations that account for bans, allies and enemies.
 - **Matchup brief**: once per game, the AI researches your matchup and itemization with live web search, then uses that research in its in-game tips.
 - **Post-game analysis** and a recent-games view.
@@ -62,7 +64,7 @@ Three AI champion recommendations based on your role, the enemy picks, your alli
 
 1. Download `Rift.SensAI.<version>.exe` from the [latest release](https://github.com/dkyk0929/lol-coach-overlay/releases/latest). It's a single portable file, so there's nothing to install.
 2. Run it and open the **AI Coaching** panel (✦ button) to add your Claude or Gemini API key.
-3. *(Optional)* For Match Scout, paste a Riot Developer API key into the **Opponent Scan** section. Personal development keys expire every 24 hours, so you'll need to refresh it daily until a production key is available.
+3. *(Optional, limited)* For Match Scout, paste a Riot Developer API key into the **Opponent Scan** section. Personal keys expire every 24 hours, so you'd need to refresh it daily. Everything else works without it.
 4. Start League of Legends. The overlay picks up your match automatically.
 
 > League's anti-cheat blocks hotkeys while the game has focus, so alt-tab to the app window before pressing **F10** or **Ctrl+Shift+C**.

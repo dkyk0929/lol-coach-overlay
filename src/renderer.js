@@ -255,8 +255,21 @@ function setTTSMuted(muted, notify = true) {
   if (notify) window.lolCoach.notifyTtsMuted(muted)
 }
 
-// Control panel can toggle TTS remotely
+// Control panel can toggle TTS and climb-mode preferences remotely
+let overlayPrefs = { minimapChime: false, quietClimbMode: false }
+let currentActiveDrill = null
+
 window.lolCoach.onSetTtsMuted((muted) => setTTSMuted(muted, false))
+window.lolCoach.onOverlayPrefs?.((p) => {
+  if (!p) return
+  overlayPrefs.minimapChime = !!p.minimapChime
+  overlayPrefs.quietClimbMode = !!p.quietClimbMode
+})
+window.lolCoach.getOverlayState?.().then((p) => {
+  if (!p) return
+  overlayPrefs.minimapChime = !!p.minimapChime
+  overlayPrefs.quietClimbMode = !!p.quietClimbMode
+}).catch(() => {})
 
 $('btn-tts').addEventListener('click', () => setTTSMuted(!ttsMuted))
 
@@ -334,6 +347,8 @@ function freshState() {
     matchId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     deathLog: [],
     csAt15: null,
+    activeDrill: currentActiveDrill,
+    lastMinimapChimeAt: 90,
     jungler: {
       name: null, champion: null, level: 1,
       isDead: false, lastSeenTime: 0, lastSeenSide: null,
@@ -382,15 +397,24 @@ backBtn.addEventListener('click', () => {
 // ── Waiting-screen Session & Tilt Guardrail ──────────────────────────────────
 function renderSessionGuard(guard) {
   const pill = $('session-pill')
+  if (guard?.activeDrill) currentActiveDrill = guard.activeDrill
   if (!pill) return
-  if (!guard || !guard.active) {
+  if (!guard || (!guard.active && !guard.activeDrill)) {
     pill.classList.add('hidden')
     return
   }
-  pill.className = guard.tiltLevel && guard.tiltLevel !== 'none' ? `tilt-${guard.tiltLevel}` : ''
-  const icon = guard.tiltLevel === 'warning' ? '⚠ ' : guard.tiltLevel === 'hot' ? '🔥 ' : ''
-  pill.innerHTML = `<span class="sess-main">${icon}${guard.label}</span>` +
-    (guard.tip ? `<span class="sess-tip">${guard.tip}</span>` : '')
+  if (guard.active) {
+    pill.className = guard.tiltLevel && guard.tiltLevel !== 'none' ? `tilt-${guard.tiltLevel}` : ''
+    const icon = guard.tiltLevel === 'warning' ? '⚠ ' : guard.tiltLevel === 'hot' ? '🔥 ' : ''
+    const subLine = guard.tip
+      ? guard.tip
+      : (guard.activeDrill?.title ? `🎯 Drill: ${guard.activeDrill.title}` : '')
+    pill.innerHTML = `<span class="sess-main">${icon}${guard.label}</span>` +
+      (subLine ? `<span class="sess-tip">${subLine}</span>` : '')
+  } else if (guard.activeDrill?.title) {
+    pill.className = ''
+    pill.innerHTML = `<span class="sess-main">🎯 NEXT DRILL</span><span class="sess-tip">${guard.activeDrill.title}</span>`
+  }
 }
 
 function refreshSessionGuard() {
@@ -538,9 +562,19 @@ window.lolCoach.onGameData((data) => {
     checkWaveHints(gameData.gameTime)
     updateJungler(gameData.gameTime, allPlayers, me?.team)
     checkEnemyRecalls(allPlayers, me?.team, gameData.gameTime, state.myPosition)
-    checkMissingLaners(allPlayers, me?.team, me, gameData.gameTime)
+    if (!overlayPrefs.quietClimbMode) {
+      checkMissingLaners(allPlayers, me?.team, me, gameData.gameTime)
+    }
     checkAllinWindow(level, me, allPlayers, gameData.gameTime)
     updateObjectiveCountdown(gameData.gameTime)
+
+    // Optional minimap-glance chime during laning (1:30 - 15:00)
+    if (overlayPrefs.minimapChime && (me?.respawnTimer ?? 0) <= 0 &&
+        gameData.gameTime >= 90 && gameData.gameTime <= 900 &&
+        gameData.gameTime - state.lastMinimapChimeAt >= 14) {
+      state.lastMinimapChimeAt = gameData.gameTime
+      playMinimapChime()
+    }
 
     const opponent = allPlayers.find(p =>
       p.team !== me?.team &&
@@ -572,14 +606,19 @@ window.lolCoach.onGameData((data) => {
     focusText.style.color = '#5A6A7A'
   }
 
-  // AI coaching
-  if (state.aiEnabled && respawn <= 0) {
+  // AI coaching (skipped in Quiet Climb Mode so HUD stays strictly deterministic)
+  if (state.aiEnabled && !overlayPrefs.quietClimbMode && respawn <= 0) {
     if (state.justDied) {
       state.justDied = false
       requestAICoaching('death')
     } else if (state.gameTime - state.lastAICallAt >= 45 && state.gameTime > 120) {
       requestAICoaching('periodic')
     }
+  }
+  if (overlayPrefs.quietClimbMode && respawn <= 0 && state.activeDrill?.title &&
+      state.gameTime - state.aiMessageAt >= 8 && !pendingFocusHint &&
+      (!state.currentFocus || state.currentFocus.startsWith('Warming') || state.currentFocus.startsWith('CS on pace') || state.currentFocus.startsWith('Last hit'))) {
+    setFocus(`🎯 DRILL: ${state.activeDrill.title}`, false, '#00dec9')
   }
   if (state.justDied && respawn <= 0) state.justDied = false
 
@@ -616,6 +655,7 @@ function broadcastDashboard() {
     enemyDrakes:  $('enemy-drakes')?.textContent ?? '0',
     focusText:    focusText?.textContent ?? '',
     focusColor:   focusText?.style.color ?? '',
+    activeDrill:  state.activeDrill,
     allIn:        allInBadge && !allInBadge.classList.contains('hidden') ? allInBadge.textContent : null,
     alerts:       state.alertLogFull.slice(-40).slice().reverse(),
   })
@@ -680,6 +720,7 @@ function showPostGameRecap() {
     earlyCspm,
     lateCspm,
     isARAM:         state.isARAM,
+    activeDrill:    state.activeDrill,
   }
 
   window.lolCoach.saveGameResult({
@@ -1221,7 +1262,7 @@ function updateJungler(gameTime, allPlayers, myTeam) {
     const unseen      = gameTime - state.jungler.lastSeenTime
     const sinceWarned = gameTime - state.jungler.unseenAlertAt
     const scuttleWin  = gameTime >= 160 && gameTime <= 230
-    if (unseen > 90 && gameTime > 300) {
+    if (!overlayPrefs.quietClimbMode && unseen > 90 && gameTime > 300) {
       setJunglerThreat('danger')
       if (sinceWarned > 150) {
         const msg = `⚠ ${state.jungler.champion} missing`
@@ -1235,7 +1276,7 @@ function updateJungler(gameTime, allPlayers, myTeam) {
     } else {
       setJunglerThreat(null)
     }
-    checkObjectiveJgProximity(gameTime, unseen)
+    if (!overlayPrefs.quietClimbMode) checkObjectiveJgProximity(gameTime, unseen)
   }
   renderJungler(j, gameTime)
 }
@@ -1861,6 +1902,7 @@ function playTone(freq, dur, vol = 0.18, type = 'sine') {
 
 function playWarningSound() { playTone(880, 0.12); setTimeout(() => playTone(880, 0.12), 160) }
 function playUrgentSound()  { playTone(660, 0.13, 0.25); setTimeout(() => playTone(990, 0.18, 0.25), 140) }
+function playMinimapChime() { playTone(520, 0.055, 0.06, 'sine') }
 
 document.addEventListener('mousemove', () => { if (audioCtx.state === 'suspended') audioCtx.resume() }, { once: true })
 

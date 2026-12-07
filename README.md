@@ -37,11 +37,12 @@ Three AI champion recommendations based on your role, the enemy picks, your alli
 - **Fast updates**: the game is polled every 500 ms, and alerts and voice callouts appear straight away.
 
 **Before and after the game**
-- **Champ select picks & auto comfort pool**: AI recommendations account for bans, allies, enemies, and your auto-detected comfort champion pool (learned from your role history and League Client mastery, with 1-click dismiss or optional pin).
+- **Champ select picks, auto comfort pool & personal bans**: AI recommendations account for bans, allies, enemies, and your auto-detected comfort pool (learned from role history and League Client mastery), plus a personal **Ban Idea** pill based on your worst enemy matchups.
 - **Matchup brief**: once per game, the AI researches your matchup and itemization with live web search, then uses that research in its in-game tips.
-- **Post-game death recap & self-tagging**: breaks down every death (timestamp, killer, unspent gold, objective proximity) with 1-click tags (`Gank`, `Greedy`, `Bad Fight`, `Caught`, `Outplayed`).
-- **Battle Log & cross-game Trends**: tracks recurring leaks across your last 20 matches (early `<4:00` deaths, unspent gold on death, `0–15m` vs. `15m+` CS/min drop-off, death cause bars, and champion pool win rates) and feeds your habit profile back into AI coaching.
-- **Session & tilt guardrail**: tracks your active session record and 3-game ranked block between matches, with reset reminders on 2+ loss streaks.
+- **Auto-graded Habit Drill & Post-game death recap**: automatically picks your #1 recurring leak as your match drill, grades it **PASS / FAIL** post-game, and lists every death (timestamp, killer, unspent gold, objective proximity) with 1-click self-tags.
+- **Battle Log & cross-game Trends**: tracks recurring leaks across your last 20 matches (early `<4:00` deaths, unspent gold on death, `0–15m` vs. `15m+` CS/min drop-off, session fatigue `Games 1–3 vs 4+`, daytime vs. late-night WR, death cause bars, and champion pool WR) and feeds your habit profile back into AI coaching.
+- **Session & stat-based tilt guardrail**: tracks your active session and 3-game block between matches, warning on loss streaks or when your deaths/min spike or CS/min drops sharply vs. your personal baseline.
+- **Opt-in Control Panel modes (`Ctrl+Shift+C`)**: toggle a subtle **Minimap-Glance Chime** (every 14s during laning) or **Quiet Climb Mode** (deterministic timers + habit drill only, silencing live AI chatter & blind missing guesses).
 
 **Accurate by design**
 - **Item recipes** come from Riot's official Data Dragon feed, so the AI isn't guessing builds.

@@ -12,6 +12,9 @@ const {
   buildPersonalHabitPrompt,
   computeSessionGuard,
   computeAutoChampPools,
+  selectActiveHabitDrill,
+  evaluateHabitDrill,
+  computePersonalBans,
 } = require('./src/services/habitAnalytics')
 
 let mainWindow
@@ -115,7 +118,7 @@ function toggleControlPanel() {
 
   const [barX, barY] = mainWindow.getPosition()
   const [barW]       = mainWindow.getSize()
-  const w = 440, h = 175
+  const w = 460, h = 228
   controlPanelWindow = new BrowserWindow({
     width: w, height: h,
     x: barX + Math.floor((barW - w) / 2),
@@ -188,20 +191,50 @@ function createTray() {
   }
 }
 
-ipcMain.handle('get-overlay-state', () => ({ ttsMuted }))
+function getOverlayPrefs() {
+  const cfg = loadConfig()
+  return {
+    ttsMuted,
+    minimapChime: !!cfg.minimapChime,
+    quietClimbMode: !!cfg.quietClimbMode,
+  }
+}
+
+function broadcastOverlayPrefs() {
+  const prefs = getOverlayPrefs()
+  if (mainWindow && !mainWindow.isDestroyed())
+    mainWindow.webContents.send('overlay-prefs', prefs)
+  if (controlPanelWindow && !controlPanelWindow.isDestroyed())
+    controlPanelWindow.webContents.send('overlay-state', prefs)
+  return prefs
+}
+
+ipcMain.handle('get-overlay-state', () => getOverlayPrefs())
 
 ipcMain.handle('tts-toggle', () => {
   ttsMuted = !ttsMuted
   if (mainWindow && !mainWindow.isDestroyed())
     mainWindow.webContents.send('set-tts-muted', ttsMuted)
   tray?.setContextMenu(buildTrayMenu())
-  return { ttsMuted }
+  return broadcastOverlayPrefs()
+})
+
+ipcMain.handle('toggle-minimap-chime', () => {
+  const cfg = loadConfig()
+  saveConfig({ minimapChime: !cfg.minimapChime })
+  return broadcastOverlayPrefs()
+})
+
+ipcMain.handle('toggle-quiet-climb', () => {
+  const cfg = loadConfig()
+  saveConfig({ quietClimbMode: !cfg.quietClimbMode })
+  return broadcastOverlayPrefs()
 })
 
 ipcMain.on('set-tts-state', (_, muted) => {
   ttsMuted = !!muted
   if (controlPanelWindow && !controlPanelWindow.isDestroyed())
-    controlPanelWindow.webContents.send('overlay-state', { ttsMuted })
+    controlPanelWindow.webContents.send('overlay-state', getOverlayPrefs())
   tray?.setContextMenu(buildTrayMenu())
 })
 
@@ -1328,8 +1361,11 @@ function createPostGameWindow(data) {
   postGameWindow.loadFile(path.join(__dirname, 'src', 'post-game.html'))
   postGameWindow.setAlwaysOnTop(true, 'screen-saver')
   postGameWindow.on('closed', () => { postGameWindow = null })
+  const drillToGrade = data?.activeDrill || selectActiveHabitDrill(loadBattleLog(), loadHistory())
+  const drillResult  = evaluateHabitDrill(drillToGrade, data)
+  const enrichedData = { ...data, drillResult }
   postGameWindow.webContents.once('did-finish-load', () => {
-    postGameWindow.webContents.send('post-game-data', data)
+    postGameWindow.webContents.send('post-game-data', enrichedData)
   })
 }
 
@@ -2085,10 +2121,10 @@ ipcMain.handle('save-game-result', (_, result) => {
   if (h.length > 40) h.length = 40
   try { fs.writeFileSync(sessionPath, JSON.stringify(h)) } catch {}
   pushBattleLogData()
-  return computeSessionGuard(h)
+  return computeSessionGuard(h, Date.now(), loadBattleLog())
 })
 ipcMain.handle('load-session-history', () => loadHistory().slice(0, 5))
-ipcMain.handle('get-session-guard', () => computeSessionGuard(loadHistory()))
+ipcMain.handle('get-session-guard', () => computeSessionGuard(loadHistory(), Date.now(), loadBattleLog()))
 
 ipcMain.handle('get-champ-pool', () => {
   const cfg = loadConfig()
@@ -2097,6 +2133,7 @@ ipcMain.handle('get-champ-pool', () => {
   const trends = computeHabitTrends(bl, h, 20)
   const excludedPools = cfg.excludedAutoPools ?? {}
   const autoPools = computeAutoChampPools(bl, h, lcuTopMastery, excludedPools)
+  const personalBans = computePersonalBans(bl, h, 30)
   const allChampions = Object.values(champIdMap).sort((a, b) => a.localeCompare(b))
   return {
     autoPools,
@@ -2104,6 +2141,7 @@ ipcMain.handle('get-champ-pool', () => {
     excludedPools,
     prioritizePool: cfg.prioritizePool !== false,
     champStats: trends.champStats,
+    personalBans,
     allChampions,
   }
 })

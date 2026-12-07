@@ -210,11 +210,52 @@ function renderTrends(t) {
       </div>`
     : ''
 
+  const drillHtml = t.activeDrill?.title
+    ? `<div class="t-drill-card">
+        <span class="td-badge">🎯 ACTIVE DRILL</span>
+        <span class="td-title">${escapeHtml(t.activeDrill.title)}</span>
+        <span class="td-detail">${escapeHtml(t.activeDrill.detail || '')}</span>
+      </div>`
+    : ''
+
+  const sb = t.sessionBreakdown
+  const fmtBucket = (b) => b && b.games > 0
+    ? `${b.wins}W–${b.losses}L (${b.wr != null ? b.wr + '%' : '—'})`
+    : 'No games yet'
+  const sessionHtml = sb
+    ? `<div class="t-section">
+        <div class="t-section-title">SESSION FATIGUE &amp; TIME OF DAY</div>
+        <div class="t-grid">
+          <div class="t-card">
+            <div class="tc-label">GAMES 1–3 (FRESH)</div>
+            <div class="tc-value ${sb.block1to3.wr != null && sb.block1to3.wr >= 55 ? 'good' : ''}">${sb.block1to3.wr != null ? sb.block1to3.wr + '%' : '—'}</div>
+            <div class="tc-sub">${fmtBucket(sb.block1to3)}</div>
+          </div>
+          <div class="t-card">
+            <div class="tc-label">GAME 4+ (EXTENDED)</div>
+            <div class="tc-value ${sb.block4Plus.wr != null && sb.block4Plus.wr < 45 ? 'warn' : ''}">${sb.block4Plus.wr != null ? sb.block4Plus.wr + '%' : '—'}</div>
+            <div class="tc-sub">${fmtBucket(sb.block4Plus)}</div>
+          </div>
+          <div class="t-card">
+            <div class="tc-label">DAYTIME (6AM–11PM)</div>
+            <div class="tc-value">${sb.daytime.wr != null ? sb.daytime.wr + '%' : '—'}</div>
+            <div class="tc-sub">${fmtBucket(sb.daytime)}</div>
+          </div>
+          <div class="t-card">
+            <div class="tc-label">LATE NIGHT (11PM–6AM)</div>
+            <div class="tc-value ${sb.lateNight.wr != null && sb.lateNight.wr < 45 ? 'warn' : ''}">${sb.lateNight.wr != null ? sb.lateNight.wr + '%' : '—'}</div>
+            <div class="tc-sub">${fmtBucket(sb.lateNight)}</div>
+          </div>
+        </div>
+      </div>`
+    : ''
+
   el.innerHTML = `
     <div class="t-banner">
       <span class="tb-title">LAST ${t.sampleSize} MATCHES</span>
       <span class="tb-rec">${t.wins}W – ${t.losses}L · ${wrStr}</span>
     </div>
+    ${drillHtml}
     ${leaksHtml}
     <div class="t-grid">
       <div class="t-card">
@@ -238,6 +279,7 @@ function renderTrends(t) {
         <div class="tc-sub">${objSub}</div>
       </div>
     </div>
+    ${sessionHtml}
     ${tagsHtml}
     ${champsHtml}
   `

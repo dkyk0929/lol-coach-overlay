@@ -19,6 +19,7 @@ let champPools     = {}     // optional manually pinned champs per role
 let excludedPools  = {}     // auto-detected champs dismissed by user per role
 let prioritizePool = true
 let recentChampStats = []   // [{ champion, games, wins, losses, wr }]
+let personalBans   = []     // [{ champion, wins, losses, deathsTo }]
 let allChampions   = []     // sorted champion names for autocomplete
 let poolLoaded     = false
 
@@ -33,6 +34,7 @@ async function ensurePoolLoaded() {
       excludedPools = res.excludedPools ?? {}
       prioritizePool = res.prioritizePool !== false
       recentChampStats = Array.isArray(res.champStats) ? res.champStats : []
+      personalBans = Array.isArray(res.personalBans) ? res.personalBans : []
       allChampions = Array.isArray(res.allChampions) ? res.allChampions : []
       const cb = document.getElementById('pool-prioritize')
       if (cb) cb.checked = prioritizePool
@@ -191,6 +193,20 @@ function renderHeader({ position, bans }) {
     pos ? `CHAMP SELECT  ·  ROLE: ${pos}` : 'CHAMP SELECT'
   document.getElementById('bans-label').textContent =
     bans.length ? `Bans: ${bans.join(', ')}` : ''
+
+  const banEl = document.getElementById('ban-idea')
+  if (banEl) {
+    const bannedSet = new Set((bans ?? []).map(b => b.toLowerCase()))
+    const topBan = personalBans.find(b => !bannedSet.has(b.champion.toLowerCase()))
+    if (topBan) {
+      const rec = topBan.games > 0 ? `${topBan.wins}W–${topBan.losses}L` : `${topBan.deathsTo} deaths`
+      banEl.textContent = `🚫 BAN IDEA: ${topBan.champion} (${rec})`
+      banEl.title = `Personal tough matchup from your recent games (${topBan.wins}W–${topBan.losses}L, ${topBan.deathsTo} deaths to ${topBan.champion})`
+      banEl.classList.remove('hidden')
+    } else {
+      banEl.classList.add('hidden')
+    }
+  }
 }
 
 function renderTeams({ myTeam, theirTeam, myLocked }) {

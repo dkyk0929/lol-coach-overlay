@@ -11,12 +11,27 @@ document.getElementById('coffee-link').addEventListener('click', (e) => {
 window.postGame.onData(async (d) => {
   currentData = { ...d, deathLog: Array.isArray(d.deathLog) ? d.deathLog.map(x => ({ ...x })) : [] }
   renderHeader(currentData)
+  renderDrillResult(currentData.drillResult)
   renderDeaths(currentData)
   renderEvents(currentData)
   // Save base entry immediately so 1-click death tags persist even before AI finishes
   window.postGame.saveLog(currentData)
   await requestAnalysis(currentData)
 })
+
+function renderDrillResult(dr) {
+  const banner = document.getElementById('drill-banner')
+  if (!banner) return
+  if (!dr || !dr.title) {
+    banner.classList.add('hidden')
+    return
+  }
+  banner.className = `drill-${dr.status || 'na'}`
+  const badgeText = dr.status === 'pass' ? '✓ DRILL PASS' : dr.status === 'fail' ? '✕ DRILL FAIL' : '— DRILL N/A'
+  document.getElementById('drill-badge').textContent  = badgeText
+  document.getElementById('drill-goal').textContent   = dr.title
+  document.getElementById('drill-actual').textContent = dr.actualText || ''
+}
 
 function escapeHtml(str) {
   return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')

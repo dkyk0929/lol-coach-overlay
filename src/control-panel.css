@@ -132,6 +132,26 @@ button {
   color: var(--gold);
 }
 
+/* Opt-in climb mode toggles */
+.btn-toggle {
+  background: rgba(140, 150, 171, 0.06);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  font-size: 10px;
+  padding: 6px 8px;
+}
+.btn-toggle:hover {
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+.btn-toggle.active {
+  background: rgba(0, 222, 201, 0.14);
+  border-color: var(--teal);
+  color: var(--teal);
+  font-weight: 700;
+  box-shadow: 0 2px 8px var(--teal-glow);
+}
+
 /* Secondary buttons */
 .btn-secondary {
   background: none;

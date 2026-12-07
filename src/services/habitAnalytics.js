@@ -181,7 +181,9 @@ function computeHabitTrends(battleLog = [], history = [], limit = 20) {
     })
   }
 
-  return {
+  const sessionBreakdown = computeSessionBreakdown(all.slice(0, 40))
+
+  const result = {
     sampleSize: games.length,
     srGamesWithTelemetry,
     wins,
@@ -199,7 +201,201 @@ function computeHabitTrends(battleLog = [], history = [], limit = 20) {
     taggedDeathsTotal,
     champStats,
     topLeaks: topLeaks.slice(0, 3),
+    sessionBreakdown,
   }
+  result.activeDrill = selectActiveHabitDrillFromTrends(result)
+  return result
+}
+
+function selectActiveHabitDrillFromTrends(t) {
+  if (!t || t.srGamesWithTelemetry < 2) {
+    return {
+      id: 'clean_deaths',
+      title: 'Keep deaths ≤ 4',
+      detail: 'Focus on clean resets and high-percentage fights',
+    }
+  }
+  if (t.earlyDeathGames >= 2 || t.totalEarlyDeaths >= 3) {
+    return {
+      id: 'early_deaths',
+      title: '0 deaths before 4:00',
+      detail: `Died pre-4:00 in ${t.earlyDeathGames}/${t.srGamesWithTelemetry} SR games — respect level-3 ganks`,
+    }
+  }
+  if (t.avgGoldOnDeath !== null && t.avgGoldOnDeath >= 1050 && t.deathGoldCount >= 3) {
+    return {
+      id: 'pocket_gold',
+      title: 'Avg gold on death < 1,000g',
+      detail: `Currently averaging ${t.avgGoldOnDeath}g unspent on death — reset on clean waves`,
+    }
+  }
+  if (t.avgEarlyCspm !== null && t.avgLateCspm !== null && (t.avgEarlyCspm - t.avgLateCspm) >= 1.2) {
+    return {
+      id: 'cs_dropoff',
+      title: 'Keep 15m+ CS drop < 1.2/min',
+      detail: `Recent drop: ${t.avgEarlyCspm} → ${t.avgLateCspm} CS/min — catch side waves mid-game`,
+    }
+  }
+  if (t.preObjDeaths >= 3) {
+    return {
+      id: 'pre_obj_deaths',
+      title: '0 deaths near objectives',
+      detail: `${t.preObjDeaths} deaths within 60s of spawns — avoid face-checking before Dragon/Baron`,
+    }
+  }
+  return {
+    id: 'clean_deaths',
+    title: 'Keep deaths ≤ 4',
+    detail: 'No glaring leak right now — stay disciplined and protect bounties',
+  }
+}
+
+function selectActiveHabitDrill(battleLog = [], history = []) {
+  return computeHabitTrends(battleLog, history, 15).activeDrill
+}
+
+function evaluateHabitDrill(drill, matchData) {
+  if (!drill || !matchData) return null
+  if (matchData.isARAM && drill.id !== 'clean_deaths') {
+    return { id: drill.id, title: drill.title, status: 'na', actualText: 'ARAM match (SR drill paused)' }
+  }
+  if (drill.id === 'early_deaths') {
+    const ed = matchData.earlyDeaths ?? 0
+    return {
+      id: drill.id,
+      title: drill.title,
+      status: ed === 0 ? 'pass' : 'fail',
+      actualText: ed === 0 ? '0 deaths before 4:00' : `${ed} death${ed > 1 ? 's' : ''} before 4:00`,
+    }
+  }
+  if (drill.id === 'pocket_gold') {
+    const avg = matchData.avgGoldOnDeath
+    const passed = avg == null || avg < 1000
+    return {
+      id: drill.id,
+      title: drill.title,
+      status: passed ? 'pass' : 'fail',
+      actualText: avg == null ? '0 deaths (clean!)' : `Avg ${avg.toLocaleString()}g unspent on death`,
+    }
+  }
+  if (drill.id === 'cs_dropoff') {
+    const e = parseFloat(matchData.earlyCspm)
+    const l = parseFloat(matchData.lateCspm)
+    if (isNaN(e) || isNaN(l)) {
+      return { id: drill.id, title: drill.title, status: 'na', actualText: 'Game ended before 18m CS split' }
+    }
+    const drop = +(e - l).toFixed(1)
+    return {
+      id: drill.id,
+      title: drill.title,
+      status: drop < 1.2 ? 'pass' : 'fail',
+      actualText: `${e} → ${l} CS/min (${drop >= 0 ? '-' : '+'}${Math.abs(drop)})`,
+    }
+  }
+  if (drill.id === 'pre_obj_deaths') {
+    const pod = matchData.preObjDeaths ?? 0
+    return {
+      id: drill.id,
+      title: drill.title,
+      status: pod === 0 ? 'pass' : 'fail',
+      actualText: pod === 0 ? '0 pre-objective deaths' : `${pod} death${pod > 1 ? 's' : ''} within 60s of objective`,
+    }
+  }
+  const deaths = matchData.deaths ?? 0
+  return {
+    id: 'clean_deaths',
+    title: drill.title,
+    status: deaths <= 4 ? 'pass' : 'fail',
+    actualText: `${deaths} total death${deaths === 1 ? '' : 's'}`,
+  }
+}
+
+function computeSessionBreakdown(gamesNewestFirst = []) {
+  const mkBucket = () => ({ games: 0, wins: 0, losses: 0, wr: null })
+  const block1to3 = mkBucket()
+  const block4Plus = mkBucket()
+  const daytime = mkBucket()
+  const lateNight = mkBucket()
+
+  if (!gamesNewestFirst.length) return { block1to3, block4Plus, daytime, lateNight }
+
+  const SESSION_GAP_MS = 3 * 60 * 60 * 1000
+  const chrono = [...gamesNewestFirst].reverse()
+  let prevMs = null
+  let idxInSession = 0
+
+  const add = (bucket, res) => {
+    bucket.games++
+    if (res === 'Win') bucket.wins++
+    else if (res === 'Lose') bucket.losses++
+  }
+
+  for (const g of chrono) {
+    const ms = new Date(g.date || 0).getTime()
+    if (isNaN(ms)) continue
+    if (prevMs !== null && ms - prevMs <= SESSION_GAP_MS) {
+      idxInSession++
+    } else {
+      idxInSession = 1
+    }
+    prevMs = ms
+
+    add(idxInSession <= 3 ? block1to3 : block4Plus, g.result)
+    const hr = new Date(ms).getHours()
+    add((hr >= 23 || hr < 6) ? lateNight : daytime, g.result)
+  }
+
+  for (const b of [block1to3, block4Plus, daytime, lateNight]) {
+    const dec = b.wins + b.losses
+    b.wr = dec > 0 ? Math.round((b.wins / dec) * 100) : null
+  }
+  return { block1to3, block4Plus, daytime, lateNight }
+}
+
+// Identify top enemy champions the player struggles against most (losses + deaths)
+function computePersonalBans(battleLog = [], history = [], limit = 30) {
+  const games = mergeMatchLogs(battleLog, history).slice(0, limit)
+  const map = {}
+
+  const ensure = (champ) => {
+    if (!champ || champ === '?' || champ === 'Unknown') return null
+    if (!map[champ]) map[champ] = { champion: champ, games: 0, wins: 0, losses: 0, deathsTo: 0 }
+    return map[champ]
+  }
+
+  for (const g of games) {
+    if (g.isARAM) continue
+    const seenInGame = new Set()
+    if (Array.isArray(g.enemyTeam)) {
+      for (const raw of g.enemyTeam) {
+        const name = String(raw || '').split('(')[0].trim()
+        if (!name || seenInGame.has(name.toLowerCase())) continue
+        seenInGame.add(name.toLowerCase())
+        const entry = ensure(name)
+        if (!entry) continue
+        entry.games++
+        if (g.result === 'Win') entry.wins++
+        else if (g.result === 'Lose') entry.losses++
+      }
+    }
+    if (Array.isArray(g.deathLog)) {
+      for (const d of g.deathLog) {
+        const killer = String(d?.killer || '').trim()
+        const entry = ensure(killer)
+        if (entry) entry.deathsTo++
+      }
+    }
+  }
+
+  return Object.values(map)
+    .filter(e => e.losses >= 2 || (e.games >= 2 && e.deathsTo >= 5))
+    .filter(e => e.losses > e.wins || e.deathsTo >= 5)
+    .map(e => ({
+      ...e,
+      painScore: e.losses * 3 - e.wins * 1.5 + e.deathsTo * 0.6,
+    }))
+    .sort((a, b) => b.painScore - a.painScore || b.losses - a.losses)
+    .slice(0, 4)
 }
 
 function buildPersonalHabitPrompt(battleLog = [], history = [], currentChampion = null) {
@@ -220,19 +416,20 @@ function buildPersonalHabitPrompt(battleLog = [], history = [], currentChampion 
   return `Player Habit Profile (last ${trends.sampleSize} games): ${parts.join(' ')}`
 }
 
-// Compute current play-session stats (games separated by <= 3 hours, latest within 3 hours)
-function computeSessionGuard(history = [], nowMs = Date.now()) {
-  const safe = Array.isArray(history) ? history : []
+// Compute current play-session stats + stat-based tilt detection
+function computeSessionGuard(history = [], nowMs = Date.now(), battleLog = []) {
+  const safe = mergeMatchLogs(battleLog, history)
   if (!safe.length) {
-    return { active: false, gamesPlayed: 0, wins: 0, losses: 0, lossStreak: 0, winStreak: 0, tiltLevel: 'none', label: '', tip: '' }
+    return { active: false, gamesPlayed: 0, wins: 0, losses: 0, lossStreak: 0, winStreak: 0, tiltLevel: 'none', label: '', tip: '', activeDrill: selectActiveHabitDrill(battleLog, history) }
   }
 
   const sorted = [...safe].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
   const SESSION_GAP_MS = 3 * 60 * 60 * 1000 // 3 hours
 
+  const activeDrill = selectActiveHabitDrill(battleLog, history)
   const latestMs = new Date(sorted[0].date || 0).getTime()
   if (isNaN(latestMs) || nowMs - latestMs > SESSION_GAP_MS) {
-    return { active: false, gamesPlayed: 0, wins: 0, losses: 0, lossStreak: 0, winStreak: 0, tiltLevel: 'none', label: '', tip: '' }
+    return { active: false, gamesPlayed: 0, wins: 0, losses: 0, lossStreak: 0, winStreak: 0, tiltLevel: 'none', label: '', tip: '', activeDrill }
   }
 
   const sessionGames = [sorted[0]]
@@ -261,6 +458,38 @@ function computeSessionGuard(history = [], nowMs = Date.now()) {
     else if (g.result === 'Lose') break
   }
 
+  // Stat-based fatigue / tilt check: compare last 2 session games vs personal 15-game baseline
+  let statTiltTip = ''
+  const baselinePool = sorted.slice(0, 15)
+  if (sessionGames.length >= 2 && baselinePool.length >= 4) {
+    const dpmOf = g => (g.gameTime > 300 ? (g.deaths ?? 0) / (g.gameTime / 60) : null)
+    const baseDpms = baselinePool.map(dpmOf).filter(v => v !== null)
+    const sessDpms = sessionGames.slice(0, 2).map(dpmOf).filter(v => v !== null)
+    if (baseDpms.length >= 4 && sessDpms.length === 2) {
+      const baseAvg = baseDpms.reduce((a, b) => a + b, 0) / baseDpms.length
+      const sessAvg = (sessDpms[0] + sessDpms[1]) / 2
+      if (baseAvg > 0.05 && sessAvg >= baseAvg * 1.4 && sessAvg >= 0.22) {
+        const pct = Math.round(((sessAvg / baseAvg) - 1) * 100)
+        statTiltTip = `Deaths spiking (+${pct}% vs avg) — take a 5m reset`
+      }
+    }
+    if (!statTiltTip) {
+      const cspmOf = g => (!g.isARAM && g.position !== 'UTILITY' && g.position !== 'JUNGLE' && g.gameTime > 300)
+        ? (g.cspm != null ? parseFloat(g.cspm) : (g.cs ?? 0) / (g.gameTime / 60))
+        : null
+      const baseCs = baselinePool.map(cspmOf).filter(v => v !== null && !isNaN(v))
+      const sessCs = sessionGames.slice(0, 2).map(cspmOf).filter(v => v !== null && !isNaN(v))
+      if (baseCs.length >= 4 && sessCs.length === 2) {
+        const baseAvg = baseCs.reduce((a, b) => a + b, 0) / baseCs.length
+        const sessAvg = (sessCs[0] + sessCs[1]) / 2
+        const drop = +(baseAvg - sessAvg).toFixed(1)
+        if (drop >= 1.5) {
+          statTiltTip = `CS/min down ${drop} vs your avg — fatigue check`
+        }
+      }
+    }
+  }
+
   const gamesPlayed = sessionGames.length
   const minutesSinceLast = Math.max(0, Math.round((nowMs - latestMs) / 60000))
   const blockPos = ((gamesPlayed - 1) % 3) + 1
@@ -276,6 +505,9 @@ function computeSessionGuard(history = [], nowMs = Date.now()) {
     tip = minutesSinceLast < 5
       ? '2L streak — take a 5m breather before re-queueing'
       : '2L streak — reset focus before next match'
+  } else if (statTiltTip) {
+    tiltLevel = 'warning'
+    tip = statTiltTip
   } else if (gamesPlayed >= 3 && gamesPlayed % 3 === 0) {
     tiltLevel = 'caution'
     tip = `Block of 3 done (${wins}W-${losses}L) — short break recommended`
@@ -296,6 +528,7 @@ function computeSessionGuard(history = [], nowMs = Date.now()) {
     tiltLevel,
     label,
     tip,
+    activeDrill,
   }
 }
 
@@ -386,4 +619,7 @@ module.exports = {
   buildPersonalHabitPrompt,
   computeSessionGuard,
   computeAutoChampPools,
+  selectActiveHabitDrill,
+  evaluateHabitDrill,
+  computePersonalBans,
 }

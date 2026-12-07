@@ -41,6 +41,14 @@ window.dashboard.onData((data) => {
   $('gold-text').textContent = goldParts.join('  ·  ')
   $('gold-text').style.color = data.goldColor || ''
 
+  const drillCard = $('drill-card')
+  if (drillCard && data.activeDrill?.title) {
+    $('drill-text').textContent = `🎯 DRILL: ${data.activeDrill.title}`
+    drillCard.classList.remove('hidden')
+  } else if (drillCard) {
+    drillCard.classList.add('hidden')
+  }
+
   $('focus-text').textContent = data.focusText || ''
   $('focus-text').style.color = data.focusColor || ''
 

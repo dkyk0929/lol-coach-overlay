@@ -1,3 +1,15 @@
+## Rift SensAI v3.1 - Auto-Graded Habit Drills, Personal Bans, Stat Tilt & Opt-In Climb Toggles
+
+### New Features (100% Local — Zero Riot API Key or OBS Required)
+- **Auto-Graded 1-Habit Drill**: Automatically picks your #1 recurring leak from Battle Log Trends (e.g., `0 deaths before 4:00`, `Avg gold on death < 1,000g`, `Keep 15m+ CS drop < 1.2/min`, or `0 deaths near objectives`), displays it on the Waiting Screen, Dashboard, and Trends tab, and grades it **✓ PASS / ✕ FAIL** right at the top of your Post-Game summary.
+- **Personalized Ban Idea in Champ Select**: Scans your recent losses and death log to highlight your toughest enemy matchup right in Champ Select (`🚫 BAN IDEA: Pantheon (1W–3L)`), automatically skipping champions already banned in the draft.
+- **Stat-Based Tilt Detection & Session Fatigue Trends**:
+  - Waiting Screen Session Guard now flags statistical fatigue even before a 3-loss streak when your deaths/min spike `40%+` above your 15-game baseline or your CS/min drops `1.5+` below baseline.
+  - Battle Log → Trends now breaks down your win rate across **Games 1–3 (Fresh)** vs. **Game 4+ (Extended)** and **Daytime** vs. **Late Night (11 PM–6 AM)**.
+- **Opt-In Control Panel Toggles (`Ctrl+Shift+C`, both off by default)**:
+  - **🔔 Map Chime**: Plays a soft, subtle chime every 14 seconds during laning (`1:30–15:00`) to build consistent minimap-glance habits.
+  - **🎯 Quiet Climb Mode**: Keeps all deterministic live trackers (buff/objective timers, pocket gold, enemy defensive/completed items, AD/AP split, TP count, active drill) and post-game analysis while silencing live periodic/death AI chatter and blind missing-laner timeout guesses.
+
 ## Rift SensAI v3.0.2 - More Readable Post-Game Summary & Layout Balance
 
 - **Larger, Easier-to-Read Post-Game Window**: Increased the Post-Game summary window (`860×520`, now resizable) and bumped typography across the AI summary (`13.5px`), header (`15px`), death recap rows (`12px`), and tag buttons (`10px`).

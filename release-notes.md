@@ -1,3 +1,17 @@
+## Rift SensAI v3.0 - Cross-Game Habit Memory, Death Tagging & Session Guardrail
+
+Rift SensAI v3.0 keeps the real-time live co-pilot HUD intact and layers a cross-game climbing intelligence engine underneath — working 100% locally with no Riot API key required.
+
+### New Features
+- **Silent In-Game Habit Telemetry**: Automatically records per-game climbing metrics without adding HUD clutter: every death's timestamp, killer, unspent pocket gold at death, proximity to objective spawn windows, early deaths before `4:00`, and `0–15m` vs. `15m+` CS/min split.
+- **Battle Log → New "Trends" View**: Added a **Matches | Trends** tab toggle to Battle Log aggregating your last 20 games:
+  - Highlights your top 2–3 recurring leaks (early gank deaths, overstaying with `1,200g+` unspent, mid-game CS drop-off, pre-objective deaths).
+  - Visualizes your self-tagged death causes and champion pool win rates / KDA.
+- **Personalized Habit-Aware AI Coaching**: Feeds your multi-game habit profile into the Match-Start Game Plan and Post-Game Analysis prompts so the AI connects each game to your actual recurring patterns instead of giving generic advice.
+- **Post-Game Death Recap & 1-Click Self-Tagging**: Lists each death (`timestamp vs killer · unspent gold`) right in the Post-Game popup with 1-click root-cause tags (`Gank`, `Greedy`, `Bad Fight`, `Caught`, `Outplayed`) that persist to Battle Log and update your Trends view.
+- **Waiting Screen Session & Tilt Guardrail**: Displays your active session record and 3-game block progress (`Session: 2W-1L · Block 3/3`) between matches, with a subtle reset reminder on 2+ loss streaks or completed 3-game blocks.
+- **Champ Select → Optional "My Comfort Pool"**: Pin up to 5 comfort champions per role in Champ Select with a `Prioritize` toggle so AI recommendations favor picks you actually play, plus a subtle off-pool warning if you hover a champion with a weak recent record.
+
 ## Rift SensAI v2.6 - Live Data Dragon Champion Kits & Natural Matchup Intro
 
 - **Live Data Dragon Champion Kits**: Switched in-game champion kit fetching from the third-party Meraki feed (which lagged behind on older patches) to Riot's official Data Dragon CDN (`ddragon.leagueoflegends.com`) as the primary source, with Meraki kept as a fallback.

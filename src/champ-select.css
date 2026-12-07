@@ -208,6 +208,100 @@ body {
 .spell-clarity  { background: rgba(243, 198, 111, 0.12); color: var(--gold); border-color: var(--gold-glow); }
 .spell-mark     { background: rgba(243, 198, 111, 0.12); color: var(--gold); border-color: var(--gold-glow); }
 
+/* ── Comfort Pool bar ── */
+.hidden { display: none !important; }
+#pool-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 14px;
+  border-top: 1px solid var(--border-color);
+  background: rgba(243, 198, 111, 0.03);
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+  min-height: 30px;
+}
+#pool-label {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--gold);
+  flex-shrink: 0;
+}
+#pool-chips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.pool-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(0, 222, 201, 0.1);
+  border: 1px solid rgba(0, 222, 201, 0.3);
+  color: var(--teal);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+}
+.pool-rm {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 10px;
+  line-height: 1;
+  padding: 0 1px;
+}
+.pool-rm:hover { color: var(--red); }
+#pool-input {
+  width: 122px;
+  background: rgba(10, 15, 26, 0.7);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  padding: 2px 6px;
+  outline: none;
+}
+#pool-input:focus { border-color: var(--teal); }
+#pool-input::placeholder { color: var(--text-muted); }
+#pool-toggle-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+#pool-toggle-wrap input { accent-color: var(--teal); cursor: pointer; }
+#off-pool-warn {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+#off-pool-warn.warn-bad {
+  color: var(--red);
+  background: rgba(255, 77, 109, 0.12);
+  border: 1px solid rgba(255, 77, 109, 0.35);
+}
+#off-pool-warn.warn-info {
+  color: var(--gold);
+  background: rgba(243, 198, 111, 0.1);
+  border: 1px solid rgba(243, 198, 111, 0.3);
+}
+
 /* ── AI section ── */
 #ai-section {
   border-top: 1px solid var(--border-color);

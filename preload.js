@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('lolCoach', {
   dismissCenterNotif:  ()        => ipcRenderer.send('dismiss-center-notif'),
   saveGameResult:      (data)   => ipcRenderer.invoke('save-game-result', data),
   loadSessionHistory:  ()       => ipcRenderer.invoke('load-session-history'),
+  getSessionGuard:     ()       => ipcRenderer.invoke('get-session-guard'),
   loadAlertSettings:   ()       => ipcRenderer.invoke('load-alert-settings'),
   saveAlertSettings:   (mutes)  => ipcRenderer.invoke('save-alert-settings', mutes),
   getVersion:          ()       => ipcRenderer.invoke('get-version'),

@@ -331,6 +331,9 @@ function freshState() {
     myStreakAlerted: false,
     enemyDamageSplit: '',
     enemyTpCount: 0,
+    matchId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    deathLog: [],
+    csAt15: null,
     jungler: {
       name: null, champion: null, level: 1,
       isDead: false, lastSeenTime: 0, lastSeenSide: null,
@@ -373,7 +376,26 @@ backBtn.addEventListener('click', () => {
   waitingScreen.classList.remove('hidden')
   backBtn.classList.add('hidden')
   appEl.classList.remove('dimmed')
+  refreshSessionGuard()
 })
+
+// ── Waiting-screen Session & Tilt Guardrail ──────────────────────────────────
+function renderSessionGuard(guard) {
+  const pill = $('session-pill')
+  if (!pill) return
+  if (!guard || !guard.active) {
+    pill.classList.add('hidden')
+    return
+  }
+  pill.className = guard.tiltLevel && guard.tiltLevel !== 'none' ? `tilt-${guard.tiltLevel}` : ''
+  const icon = guard.tiltLevel === 'warning' ? '⚠ ' : guard.tiltLevel === 'hot' ? '🔥 ' : ''
+  pill.innerHTML = `<span class="sess-main">${icon}${guard.label}</span>` +
+    (guard.tip ? `<span class="sess-tip">${guard.tip}</span>` : '')
+}
+
+function refreshSessionGuard() {
+  window.lolCoach.getSessionGuard?.().then(renderSessionGuard).catch(() => {})
+}
 
 // ── AI setup popup ────────────────────────────────────────────────────────────
 function setAiActive(active) {
@@ -398,6 +420,7 @@ window.lolCoach.onAiKeySaved(() => setAiActive(true))
 
 initApiKeyUI()
 applyOpacity()
+refreshSessionGuard()
 window.lolCoach.getVersion().then(v => {
   const el = document.querySelector('.waiting-version')
   if (el) el.textContent = `v${v}`
@@ -481,6 +504,9 @@ window.lolCoach.onGameData((data) => {
   state.deaths  = deaths
   state.assists = assists
   state.level   = level
+  if (state.csAt15 === null && gameData.gameTime >= 900) {
+    state.csAt15 = cs
+  }
   if (me?.championName) state.myChampion = me.championName
   if (me?.position)     state.myPosition = me.position
 
@@ -631,18 +657,45 @@ function showPostGameRecap() {
   appEl.classList.remove('dimmed')
   backBtn.classList.remove('hidden')  // show ← back button
 
+  const matchDate = new Date().toISOString()
+  const earlyCspm = (state.gameTime >= 900 && state.csAt15 !== null)
+    ? (state.csAt15 / 15).toFixed(1)
+    : (state.gameTime >= 300 ? cspm : null)
+  const lateCspm = (state.gameTime >= 1080 && state.csAt15 !== null)
+    ? ((state.cs - state.csAt15) / ((state.gameTime - 900) / 60)).toFixed(1)
+    : null
+  const earlyDeaths = state.deathLog.filter(d => d.time < 240).length
+  const preObjDeaths = state.deathLog.filter(d => !!d.nearObj).length
+  const avgGoldOnDeath = state.deathLog.length
+    ? Math.round(state.deathLog.reduce((s, d) => s + (d.pocketGold ?? 0), 0) / state.deathLog.length)
+    : null
+
+  const habitPayload = {
+    matchId:        state.matchId,
+    date:           matchDate,
+    deathLog:       state.deathLog,
+    earlyDeaths,
+    preObjDeaths,
+    avgGoldOnDeath,
+    earlyCspm,
+    lateCspm,
+    isARAM:         state.isARAM,
+  }
+
   window.lolCoach.saveGameResult({
+    ...habitPayload,
     champion: state.myChampion, position: state.myPosition,
     kills: state.kills, deaths: state.deaths, assists: state.assists,
-    cs: state.cs, gameTime: state.gameTime,
+    cs: state.cs, cspm, gameTime: state.gameTime,
     allyDrakes: state.allyDrakes, enemyDrakes: state.enemyDrakes,
     result: state.gameResult,
     matchupResearchUsed: !!state.matchupBrief,
-  })
+  }).then(renderSessionGuard).catch(() => {})
 
   // Launch post-game analysis window
   if (state.gameTime > 300) {
     window.lolCoach.showPostGame({
+      ...habitPayload,
       result:       state.gameResult,
       champion:     state.myChampion,
       position:     state.myPosition,
@@ -656,7 +709,6 @@ function showPostGameRecap() {
       enemyDrakes:  state.enemyDrakes,
       allyTeam:     state.allyTeam,
       enemyTeam:    state.enemyTeam,
-      isARAM:       state.isARAM,
       alertLogFull: state.alertLogFull.slice(-30),
       matchupResearchUsed: !!state.matchupBrief,
     })
@@ -1035,10 +1087,30 @@ function checkEvents(events, activeName, allPlayers, myTeam) {
       }
     }
 
-    if (!stale && ev.EventName === 'ChampionKill' && isMeEvent(ev.VictimName, activeName, allPlayers)) {
-      state.justDied = true
-      state.lastKillerName = ev.KillerName
-      speak('You died', true)
+    if (ev.EventName === 'ChampionKill' && isMeEvent(ev.VictimName, activeName, allPlayers)) {
+      const killerPlayer = findPlayerByName(allPlayers, ev.KillerName)
+      const killerLabel  = killerPlayer?.championName || ev.KillerName || 'Unknown'
+      let nearObj = null
+      if (!state.isARAM) {
+        const t = ev.EventTime ?? state.gameTime
+        if (Math.abs(state.nextDragonSpawn - t) <= 60) nearObj = 'Dragon'
+        else if (t >= 1140 && Math.abs(state.nextBaronSpawn - t) <= 60) nearObj = 'Baron'
+        else if (t >= 420 && t <= 510) nearObj = 'Void Grubs'
+        else if (t >= 840 && t <= 930) nearObj = 'Rift Herald'
+      }
+      state.deathLog.push({
+        id:         ev.EventID,
+        time:       Math.round(ev.EventTime ?? state.gameTime),
+        killer:     killerLabel,
+        pocketGold: !stale ? Math.floor(state.currentGold ?? 0) : null,
+        nearObj,
+        tag:        null,
+      })
+      if (!stale) {
+        state.justDied = true
+        state.lastKillerName = ev.KillerName
+        speak('You died', true)
+      }
     }
 
     if (ev.EventName === 'GameEnd') {

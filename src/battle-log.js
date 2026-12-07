@@ -1,3 +1,6 @@
+let activeTab = 'matches'
+let latestPayload = { battleLog: [], history: [], trends: null }
+
 document.getElementById('btn-close').addEventListener('click', () => window.battleLog.close())
 
 document.getElementById('btn-clear-all').addEventListener('click', async () => {
@@ -5,7 +8,20 @@ document.getElementById('btn-clear-all').addEventListener('click', async () => {
   await window.battleLog.clearAll()
 })
 
-window.battleLog.onData(({ battleLog, history }) => render(battleLog, history))
+document.getElementById('tab-bar').addEventListener('click', (e) => {
+  const btn = e.target.closest('.tab-btn')
+  if (!btn) return
+  activeTab = btn.dataset.tab
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn))
+  document.getElementById('log-list').classList.toggle('hidden', activeTab !== 'matches')
+  document.getElementById('trends-view').classList.toggle('hidden', activeTab !== 'trends')
+})
+
+window.battleLog.onData((payload) => {
+  latestPayload = payload || { battleLog: [], history: [], trends: null }
+  renderMatches(latestPayload.battleLog, latestPayload.history)
+  renderTrends(latestPayload.trends)
+})
 
 // Use event delegation for delete buttons and expand clicks
 document.getElementById('log-list').addEventListener('click', async (e) => {
@@ -19,28 +35,47 @@ document.getElementById('log-list').addEventListener('click', async (e) => {
   if (entry) entry.classList.toggle('expanded')
 })
 
-function render(battleLog = [], history = []) {
-  const list = document.getElementById('log-list')
+function escapeHtml(str) {
+  return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
 
-  // Merge: session history as base, enrich with AI analysis from battle log
-  // Match by date proximity (within 3 minutes)
+function mergeEntries(battleLog = [], history = []) {
+  const usedBL = new Set()
   const merged = history.map(h => {
     const hDate = new Date(h.date).getTime()
-    const match = battleLog.find(b => Math.abs(new Date(b.date).getTime() - hDate) < 180000)
-    return match ? { ...h, analysis: match.analysis } : h
+    let idx = -1
+    if (h.matchId) {
+      idx = battleLog.findIndex((b, i) => !usedBL.has(i) && b.matchId && b.matchId === h.matchId)
+    }
+    if (idx === -1 && !isNaN(hDate)) {
+      idx = battleLog.findIndex((b, i) => !usedBL.has(i) && Math.abs(new Date(b.date).getTime() - hDate) < 180000)
+    }
+    if (idx !== -1) {
+      usedBL.add(idx)
+      const b = battleLog[idx]
+      return {
+        ...h,
+        ...b,
+        result: b.result || h.result || null,
+        analysis: b.analysis || h.analysis || null,
+        deathLog: (Array.isArray(b.deathLog) && b.deathLog.length ? b.deathLog : h.deathLog) || [],
+      }
+    }
+    return { ...h, deathLog: Array.isArray(h.deathLog) ? h.deathLog : [] }
   })
 
-  // Also add any battle log entries not already matched (edge cases)
-  for (const b of battleLog) {
-    const bDate = new Date(b.date).getTime()
-    const already = history.some(h => Math.abs(new Date(h.date).getTime() - bDate) < 180000)
-    if (!already) merged.push(b)
+  for (let i = 0; i < battleLog.length; i++) {
+    if (!usedBL.has(i)) merged.push(battleLog[i])
   }
 
-  // Sort newest first
-  merged.sort((a, b) => new Date(b.date) - new Date(a.date))
+  merged.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
+  return merged
+}
 
-  // Update clear-all button visibility
+function renderMatches(battleLog = [], history = []) {
+  const list = document.getElementById('log-list')
+  const merged = mergeEntries(battleLog, history)
+
   document.getElementById('btn-clear-all').style.display = merged.length ? '' : 'none'
 
   if (!merged.length) {
@@ -61,26 +96,151 @@ function entryHTML(e) {
   const dur      = fmtTime(e.gameTime ?? 0)
   const stats    = [cspm, dur].filter(Boolean).join(' · ')
   const date     = fmtDate(e.date)
+  const dLog     = Array.isArray(e.deathLog) ? e.deathLog : []
   const hasAI    = !!e.analysis
+  const expandable = hasAI || dLog.length > 0 || (e.earlyCspm && e.lateCspm)
   const hasResearch = !!e.matchupResearchUsed
-  const analysis = hasAI
-    ? e.analysis.replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    : '<span class="no-analysis">No AI analysis for this game.</span>'
 
-  return `<div class="log-entry${hasAI ? ' has-analysis' : ''}">
+  const analysisBlock = hasAI
+    ? `<div class="entry-ai-text">${escapeHtml(e.analysis)}</div>`
+    : ''
+
+  const metaParts = []
+  if (e.earlyCspm && e.lateCspm) metaParts.push(`CS/m: 0–15m ${e.earlyCspm} → 15m+ ${e.lateCspm}`)
+  if (e.avgGoldOnDeath != null)  metaParts.push(`Avg gold on death: ${e.avgGoldOnDeath}g`)
+  const metaHtml = metaParts.length ? `<div class="entry-meta">${metaParts.join(' · ')}</div>` : ''
+
+  const deathsHtml = dLog.length
+    ? `<div class="entry-deaths">Deaths: ${dLog.map(d => {
+        const g = typeof d.pocketGold === 'number' ? ` ${d.pocketGold}g` : ''
+        const t = d.tag ? ` · ${escapeHtml(d.tag)}` : ''
+        return `<span class="death-chip">${fmtTime(d.time ?? 0)} ${escapeHtml(d.killer || '?')}${g}${t}</span>`
+      }).join('')}</div>`
+    : ''
+
+  return `<div class="log-entry${expandable ? ' has-analysis' : ''}">
     <div class="entry-summary">
       <span class="result-badge ${result}">${badge}</span>
-      <span class="entry-champ">${e.champion ?? '?'}</span>
+      <span class="entry-champ">${escapeHtml(e.champion ?? '?')}</span>
       ${hasResearch ? '<span class="entry-research" title="Matchup research loaded — coaching was grounded in live search">✦</span>' : ''}
-      <span class="entry-pos">${pos}</span>
+      <span class="entry-pos">${escapeHtml(pos)}</span>
       <span class="entry-kda">${kda}</span>
       <span class="entry-stats">${stats}</span>
       <span class="entry-date">${date}</span>
-      ${hasAI ? '<span class="entry-chevron">▾</span>' : ''}
-      <button class="btn-delete" data-date="${e.date}" title="Delete entry">✕</button>
+      ${expandable ? '<span class="entry-chevron">▾</span>' : ''}
+      <button class="btn-delete" data-date="${escapeHtml(e.date)}" title="Delete entry">✕</button>
     </div>
-    ${hasAI ? `<div class="entry-analysis">${analysis}</div>` : ''}
+    ${expandable ? `<div class="entry-analysis">${analysisBlock}${metaHtml}${deathsHtml}</div>` : ''}
   </div>`
+}
+
+function renderTrends(t) {
+  const el = document.getElementById('trends-view')
+  if (!el) return
+  if (!t || !t.sampleSize) {
+    el.innerHTML = '<div id="empty-state">Play a few matches to unlock cross-game habit trends.<br>Tracks early deaths, pocket gold on death, CS drop-off, and champion WR.</div>'
+    return
+  }
+
+  const wrStr = t.winRate != null ? `${t.winRate}% WR` : '—'
+  const leaksHtml = t.topLeaks?.length
+    ? `<div class="t-section">
+        <div class="t-section-title">TOP RECURRING LEAKS</div>
+        <div class="t-leaks">
+          ${t.topLeaks.map(l => `<div class="t-leak sev-${l.severity}">${escapeHtml(l.text)}</div>`).join('')}
+        </div>
+      </div>`
+    : `<div class="t-section">
+        <div class="t-section-title">TOP RECURRING LEAKS</div>
+        <div class="t-leak sev-info">No major recurring leaks detected yet — play 2+ new matches with v3.0 telemetry to populate habit patterns.</div>
+      </div>`
+
+  const earlyDeathSub = t.srGamesWithTelemetry > 0
+    ? `${t.earlyDeathGames}/${t.srGamesWithTelemetry} SR games`
+    : 'play new matches to track'
+  const goldVal = t.avgGoldOnDeath != null ? `${t.avgGoldOnDeath.toLocaleString()}g` : '—'
+  const goldCls = t.avgGoldOnDeath != null && t.avgGoldOnDeath >= 1200 ? 'warn' : ''
+  const goldSub = t.deathGoldCount > 0 ? `${t.highGoldDeaths} deaths ≥ 1,200g` : 'no deaths logged yet'
+
+  const csVal = (t.avgEarlyCspm != null && t.avgLateCspm != null)
+    ? `${t.avgEarlyCspm} → ${t.avgLateCspm}`
+    : (t.avgEarlyCspm != null ? `${t.avgEarlyCspm}` : '—')
+  const csDrop = (t.avgEarlyCspm != null && t.avgLateCspm != null) ? +(t.avgEarlyCspm - t.avgLateCspm).toFixed(1) : 0
+  const csCls  = csDrop >= 1.5 ? 'warn' : ''
+  const csSub  = (t.avgEarlyCspm != null && t.avgLateCspm != null) ? '0–15m vs 15m+ CS/min' : 'needs 18m+ lane games'
+
+  const objVal = t.srGamesWithTelemetry > 0 ? String(t.preObjDeaths) : '—'
+  const objSub = 'within 60s of obj spawn'
+
+  const maxTag = Math.max(1, ...(t.deathTags ?? []).map(x => x.count))
+  const tagsHtml = t.taggedDeathsTotal > 0
+    ? `<div class="t-section">
+        <div class="t-section-title">SELF-TAGGED DEATH CAUSES (${t.taggedDeathsTotal} TAGGED)</div>
+        <div class="t-bars">
+          ${t.deathTags.filter(x => x.count > 0).map(x => {
+            const pct = Math.round((x.count / t.taggedDeathsTotal) * 100)
+            const w   = Math.round((x.count / maxTag) * 100)
+            return `<div class="t-bar-row">
+              <span class="t-bar-label">${escapeHtml(x.tag)}</span>
+              <div class="t-bar-track"><div class="t-bar-fill" style="width:${w}%"></div></div>
+              <span class="t-bar-val">${x.count} (${pct}%)</span>
+            </div>`
+          }).join('')}
+        </div>
+      </div>`
+    : `<div class="t-section">
+        <div class="t-section-title">SELF-TAGGED DEATH CAUSES</div>
+        <div class="t-muted-note">Tag your deaths in the Post-Game popup after a match to see what kills you most.</div>
+      </div>`
+
+  const champsHtml = t.champStats?.length
+    ? `<div class="t-section">
+        <div class="t-section-title">CHAMPION POOL (LAST ${t.sampleSize} GAMES)</div>
+        <div class="t-champs">
+          ${t.champStats.slice(0, 6).map(c => {
+            const wrCls = c.wr == null ? '' : c.wr >= 55 ? 'good' : c.wr < 45 && c.games >= 2 ? 'bad' : ''
+            return `<div class="t-champ-row">
+              <span class="tc-name">${escapeHtml(c.champion)}</span>
+              <span class="tc-rec">${c.wins}W–${c.losses}L (${c.games}g)</span>
+              <span class="tc-wr ${wrCls}">${c.wr != null ? c.wr + '%' : '—'}</span>
+              <span class="tc-kda">${c.avgK}/${c.avgD}/${c.avgA}</span>
+            </div>`
+          }).join('')}
+        </div>
+      </div>`
+    : ''
+
+  el.innerHTML = `
+    <div class="t-banner">
+      <span class="tb-title">LAST ${t.sampleSize} MATCHES</span>
+      <span class="tb-rec">${t.wins}W – ${t.losses}L · ${wrStr}</span>
+    </div>
+    ${leaksHtml}
+    <div class="t-grid">
+      <div class="t-card">
+        <div class="tc-label">EARLY DEATHS (&lt;4:00)</div>
+        <div class="tc-value ${t.totalEarlyDeaths >= 3 ? 'warn' : ''}">${t.srGamesWithTelemetry > 0 ? t.totalEarlyDeaths : '—'}</div>
+        <div class="tc-sub">${earlyDeathSub}</div>
+      </div>
+      <div class="t-card">
+        <div class="tc-label">AVG GOLD ON DEATH</div>
+        <div class="tc-value ${goldCls}">${goldVal}</div>
+        <div class="tc-sub">${goldSub}</div>
+      </div>
+      <div class="t-card">
+        <div class="tc-label">CS/MIN DROP-OFF</div>
+        <div class="tc-value ${csCls}">${csVal}</div>
+        <div class="tc-sub">${csSub}</div>
+      </div>
+      <div class="t-card">
+        <div class="tc-label">PRE-OBJ DEATHS</div>
+        <div class="tc-value ${t.preObjDeaths >= 3 ? 'warn' : ''}">${objVal}</div>
+        <div class="tc-sub">${objSub}</div>
+      </div>
+    </div>
+    ${tagsHtml}
+    ${champsHtml}
+  `
 }
 
 function fmtTime(s) {

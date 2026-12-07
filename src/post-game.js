@@ -1,3 +1,6 @@
+const DEATH_TAGS = ['Gank', 'Greedy', 'Bad Fight', 'Caught', 'Outplayed']
+let currentData = null
+
 document.getElementById('btn-close').addEventListener('click', () => window.postGame.close())
 
 document.getElementById('coffee-link').addEventListener('click', (e) => {
@@ -6,9 +9,57 @@ document.getElementById('coffee-link').addEventListener('click', (e) => {
 })
 
 window.postGame.onData(async (d) => {
-  renderHeader(d)
-  renderEvents(d)
-  await requestAnalysis(d)
+  currentData = { ...d, deathLog: Array.isArray(d.deathLog) ? d.deathLog.map(x => ({ ...x })) : [] }
+  renderHeader(currentData)
+  renderDeaths(currentData)
+  renderEvents(currentData)
+  // Save base entry immediately so 1-click death tags persist even before AI finishes
+  window.postGame.saveLog(currentData)
+  await requestAnalysis(currentData)
+})
+
+function escapeHtml(str) {
+  return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+function renderDeaths(d) {
+  const wrap = document.getElementById('death-recap')
+  const list = document.getElementById('death-list')
+  if (!wrap || !list) return
+  if (!d.deathLog || !d.deathLog.length) {
+    wrap.classList.add('hidden')
+    return
+  }
+  wrap.classList.remove('hidden')
+  list.innerHTML = d.deathLog.map((death, idx) => {
+    const goldVal = typeof death.pocketGold === 'number' ? death.pocketGold : null
+    const goldCls = goldVal !== null && goldVal >= 1200 ? 'dr-gold high' : 'dr-gold'
+    const goldStr = goldVal !== null ? `<span class="${goldCls}">${goldVal.toLocaleString()}g</span>` : ''
+    const objStr  = death.nearObj ? `<span class="dr-obj" title="Died near ${escapeHtml(death.nearObj)} window">⚠ ${escapeHtml(death.nearObj)}</span>` : ''
+    const tagsHtml = DEATH_TAGS.map(t => {
+      const active = death.tag === t ? ' active' : ''
+      return `<button class="dr-tag${active}" data-idx="${idx}" data-tag="${t}">${t}</button>`
+    }).join('')
+    return `<div class="dr-row">
+      <span class="dr-time">${fmtTime(death.time ?? 0)}</span>
+      <span class="dr-killer">vs ${escapeHtml(death.killer || '?')}</span>
+      ${goldStr}
+      ${objStr}
+      <div class="dr-tags">${tagsHtml}</div>
+    </div>`
+  }).join('')
+}
+
+document.getElementById('death-list').addEventListener('click', (e) => {
+  const btn = e.target.closest('.dr-tag')
+  if (!btn || !currentData) return
+  const idx = Number(btn.dataset.idx)
+  const tag = btn.dataset.tag
+  const item = currentData.deathLog?.[idx]
+  if (!item) return
+  item.tag = item.tag === tag ? null : tag
+  renderDeaths(currentData)
+  window.postGame.updateDeathTags({ matchId: currentData.matchId, deathLog: currentData.deathLog })
 })
 
 function renderHeader({ result, champion, position, kills, deaths, assists, cspm, gameTime, allyDrakes, enemyDrakes }) {
@@ -54,7 +105,8 @@ async function requestAnalysis(d) {
   el.textContent = '✦ Analyzing your game...'
 
   const { result, champion, position, kills, deaths, assists, cspm, gameTime,
-          allyDrakes, enemyDrakes, allyTeam, enemyTeam, isARAM, alertLogFull } = d
+          allyDrakes, enemyDrakes, allyTeam, enemyTeam, isARAM, alertLogFull,
+          deathLog, earlyCspm, lateCspm, avgGoldOnDeath } = d
 
   const pos     = position ?? 'unknown'
   const phase   = gameTime < 1200 ? 'early' : gameTime < 2100 ? 'mid' : 'late'
@@ -63,6 +115,16 @@ async function requestAnalysis(d) {
     .filter(a => a.pri === 'urgent' && a.cat !== 'objective')
     .map(a => a.msg.replace(/[^\w\s·\-]/gu, '').trim())
     .slice(0, 6)
+
+  const deathSummary = (deathLog ?? []).slice(0, 8).map(dd => {
+    const gStr = typeof dd.pocketGold === 'number' ? `, ${dd.pocketGold}g unspent` : ''
+    const oStr = dd.nearObj ? `, near ${dd.nearObj}` : ''
+    return `${fmtTime(dd.time ?? 0)} to ${dd.killer || '?'}${gStr}${oStr}`
+  }).join(' | ')
+
+  const csSplitStr = (!isARAM && earlyCspm && lateCspm)
+    ? ` | CS/min split: 0-15m ${earlyCspm} -> 15m+ ${lateCspm}`
+    : ''
 
   const resultKnown   = result === 'Win' || result === 'Lose'
   const outcomeWord   = result === 'Win' ? 'won' : 'lost'
@@ -73,10 +135,11 @@ async function requestAnalysis(d) {
   const lines = [
     `Game result: ${result ?? 'UNKNOWN — do not assume win or loss'}`,
     `My champion: ${champion ?? '?'} (${pos}) — ${phase} game ended at ${fmtTime(gameTime)}`,
-    `KDA: ${kills}/${deaths}/${assists} | CS/min: ${cspm}`,
+    `KDA: ${kills}/${deaths}/${assists} | CS/min: ${cspm}${csSplitStr}${avgGoldOnDeath != null ? ` | Avg unspent gold on death: ${avgGoldOnDeath}g` : ''}`,
     isARAM ? 'Game mode: ARAM' : `Drakes: Ally ${allyDrakes} vs Enemy ${enemyDrakes}`,
     allyTeam?.length  ? `Ally team:  ${allyTeam.join(', ')}` : '',
     enemyTeam?.length ? `Enemy team: ${enemyTeam.join(', ')}` : '',
+    deathSummary      ? `Death breakdown: ${deathSummary}` : '',
     urgents.length    ? `Key events: ${urgents.join(' | ')}` : '',
     closingPrompt,
   ].filter(Boolean)

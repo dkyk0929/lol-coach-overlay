@@ -7,6 +7,11 @@ app.commandLine.appendSwitch('disable-gpu-watchdog')
 const https = require('https')
 const path  = require('path')
 const fs    = require('fs')
+const {
+  computeHabitTrends,
+  buildPersonalHabitPrompt,
+  computeSessionGuard,
+} = require('./src/services/habitAnalytics')
 
 let mainWindow
 let notifWindow
@@ -32,14 +37,38 @@ function loadBattleLog() {
   try { return JSON.parse(fs.readFileSync(battleLogPath, 'utf8')) } catch { return [] }
 }
 
+function pushBattleLogData() {
+  if (!battleLogWindow || battleLogWindow.isDestroyed()) return
+  const battleLog = loadBattleLog()
+  const history   = loadHistory()
+  const trends    = computeHabitTrends(battleLog, history, 20)
+  battleLogWindow.webContents.send('log-data', { battleLog, history, trends })
+}
+
 function saveBattleLogEntry(entry) {
   const log = loadBattleLog()
-  log.unshift({ ...entry, date: new Date().toISOString() })
+  const existingIdx = entry?.matchId
+    ? log.findIndex(e => e.matchId && e.matchId === entry.matchId)
+    : -1
+
+  if (existingIdx !== -1) {
+    const prev = log[existingIdx]
+    // Preserve any death tags the user already clicked while AI analysis was still loading
+    const mergedDeathLog = (Array.isArray(prev.deathLog) && prev.deathLog.some(d => d.tag))
+      ? prev.deathLog
+      : (entry.deathLog ?? prev.deathLog ?? [])
+    log[existingIdx] = {
+      ...prev,
+      ...entry,
+      deathLog: mergedDeathLog,
+      date: prev.date || entry.date || new Date().toISOString(),
+    }
+  } else {
+    log.unshift({ ...entry, date: entry.date || new Date().toISOString() })
+  }
   if (log.length > 100) log.length = 100
   try { fs.writeFileSync(battleLogPath, JSON.stringify(log)) } catch {}
-  // Refresh open window if any
-  if (battleLogWindow && !battleLogWindow.isDestroyed())
-    battleLogWindow.webContents.send('log-data', { battleLog: loadBattleLog(), history: loadHistory() })
+  pushBattleLogData()
 }
 
 function createBattleLogWindow() {
@@ -47,7 +76,7 @@ function createBattleLogWindow() {
     battleLogWindow.focus(); return
   }
   const { width: sw, height: sh } = screen.getPrimaryDisplay().workAreaSize
-  const w = 680, h = 500
+  const w = 720, h = 540
   battleLogWindow = new BrowserWindow({
     width: w, height: h,
     x: Math.floor((sw - w) / 2),
@@ -70,7 +99,7 @@ function createBattleLogWindow() {
   battleLogWindow.setAlwaysOnTop(true, 'screen-saver')
   battleLogWindow.on('closed', () => { battleLogWindow = null })
   battleLogWindow.webContents.once('did-finish-load', () => {
-    battleLogWindow.webContents.send('log-data', { battleLog: loadBattleLog(), history: loadHistory() })
+    pushBattleLogData()
   })
 }
 
@@ -1106,7 +1135,7 @@ function createChampSelectWindow() {
   if (champSelectWindow && !champSelectWindow.isDestroyed()) return
   const cfg = loadConfig()
   const { width: sw } = screen.getPrimaryDisplay().workAreaSize
-  const w = 760, h = 360
+  const w = 760, h = 415
   champSelectWindow = new BrowserWindow({
     width: w, height: h,
     x: cfg.csBarX ?? Math.floor((sw - w) / 2),
@@ -1272,7 +1301,8 @@ let postGameWindow = null
 function createPostGameWindow(data) {
   if (postGameWindow && !postGameWindow.isDestroyed()) postGameWindow.close()
   const { width: sw, height: sh } = screen.getPrimaryDisplay().workAreaSize
-  const w = 780, h = 300
+  const hasDeaths = Array.isArray(data?.deathLog) && data.deathLog.length > 0
+  const w = 780, h = hasDeaths ? 430 : 320
   postGameWindow = new BrowserWindow({
     width: w, height: h,
     x: Math.floor((sw - w) / 2),
@@ -1338,9 +1368,20 @@ function processChampSelect(session) {
   }
 
   const myLocked     = resolve(me.championId)
+  let hoveredId      = me.championPickIntent ?? 0
+  if (!hoveredId && !me.championId) {
+    for (const group of (session.actions ?? [])) {
+      for (const act of group) {
+        if (act.type === 'pick' && act.actorCellId === myCell && !act.completed && act.championId > 0) {
+          hoveredId = act.championId
+        }
+      }
+    }
+  }
+  const myHovered    = resolve(hoveredId)
   const myChampionId = me.championId ?? 0
   const mySummonerId = me.summonerId  ?? 0
-  const state        = { position: pos, myTeam, theirTeam, bans, myLocked, myChampionId, mySummonerId }
+  const state        = { position: pos, myTeam, theirTeam, bans, myLocked, myHovered, myChampionId, mySummonerId }
   const key      = JSON.stringify(state)
   if (key === lastCSKey) return
   lastCSKey = key
@@ -1694,6 +1735,28 @@ ipcMain.on('close-battle-log', () => { if (battleLogWindow && !battleLogWindow.i
 ipcMain.on('save-battle-log',  (_, entry) => saveBattleLogEntry(entry))
 ipcMain.handle('get-battle-log', () => loadBattleLog())
 
+ipcMain.handle('update-death-tags', (_, { matchId, deathLog }) => {
+  if (!matchId || !Array.isArray(deathLog)) return false
+  try {
+    const bl = loadBattleLog()
+    const idx = bl.findIndex(e => e.matchId === matchId)
+    if (idx !== -1) {
+      bl[idx].deathLog = deathLog
+      fs.writeFileSync(battleLogPath, JSON.stringify(bl))
+    }
+  } catch {}
+  try {
+    const h = loadHistory()
+    const idx = h.findIndex(e => e.matchId === matchId)
+    if (idx !== -1) {
+      h[idx].deathLog = deathLog
+      fs.writeFileSync(sessionPath, JSON.stringify(h))
+    }
+  } catch {}
+  pushBattleLogData()
+  return true
+})
+
 ipcMain.handle('delete-log-entry', (_, date) => {
   if (!date) return
   // Remove from battle log by exact ISO date string
@@ -1706,16 +1769,13 @@ ipcMain.handle('delete-log-entry', (_, date) => {
     const h = loadHistory().filter(e => e.date !== date)
     fs.writeFileSync(sessionPath, JSON.stringify(h))
   } catch {}
-  // Push updated data to open window
-  if (battleLogWindow && !battleLogWindow.isDestroyed())
-    battleLogWindow.webContents.send('log-data', { battleLog: loadBattleLog(), history: loadHistory() })
+  pushBattleLogData()
 })
 
 ipcMain.handle('clear-all-logs', () => {
   try { fs.writeFileSync(battleLogPath, JSON.stringify([])) } catch {}
   try { fs.writeFileSync(sessionPath,   JSON.stringify([])) } catch {}
-  if (battleLogWindow && !battleLogWindow.isDestroyed())
-    battleLogWindow.webContents.send('log-data', { battleLog: [], history: [] })
+  pushBattleLogData()
 })
 
 ipcMain.on('show-center-notif', (event, data) => {
@@ -1789,10 +1849,15 @@ ipcMain.handle('ai-postgame', async (event, prompt) => {
   const hasKey = provider === 'gemini' ? !!cfg.geminiApiKey : !!cfg.apiKey
   if (!hasKey) return null
 
+  const champMatch = typeof prompt === 'string' ? prompt.match(/My champion:\s*([^\(\n]+)/i) : null
+  const champName  = champMatch ? champMatch[1].trim() : null
+  const habitCtx   = buildPersonalHabitPrompt(loadBattleLog(), loadHistory(), champName)
+  const fullPrompt = habitCtx ? `${prompt}\n${habitCtx}` : prompt
+
   try {
     return await callAI({
-      systemText: 'You are a League of Legends post-game coach. Analyze why the player won or lost based on their stats and key events. Give 3-4 specific sentences. Identify the single most important factor and one concrete thing to improve next game. Reference their champion, role, and actual numbers. No fluff. No markdown, no asterisks, no bold formatting — plain text only.' + getGameRulesText(),
-      userText: prompt, maxTokens: 200,
+      systemText: 'You are a League of Legends post-game coach. Analyze why the player won or lost based on their stats, death breakdown, and key events. If a Player Habit Profile from recent games is provided, explicitly connect this game\'s numbers or deaths to their recurring multi-game pattern when relevant. Give 3-4 specific sentences. Identify the single most important factor and one concrete thing to improve next game. Reference their champion, role, and actual numbers. No fluff. No markdown, no asterisks, no bold formatting — plain text only.' + getGameRulesText(),
+      userText: fullPrompt, maxTokens: 220,
     })
   } catch (e) {
     console.error('AI post-game error:', e.message)
@@ -1897,13 +1962,18 @@ ipcMain.handle('ai-game-start', async (event, prompt) => {
 
   try {
     const isARAM = prompt.includes('ARAM')
+    const champMatch = typeof prompt === 'string' ? prompt.match(/My champion:\s*([^\(\n]+)/i) : null
+    const champName  = champMatch ? champMatch[1].trim() : null
+    const habitCtx   = !isARAM ? buildPersonalHabitPrompt(loadBattleLog(), loadHistory(), champName) : ''
+    const fullPrompt = habitCtx ? `${prompt}\n${habitCtx}` : prompt
+
     const baseSystem = isARAM
       ? 'You are a League of Legends coach giving an ARAM game plan on Howling Abyss at match start. Analyze the 5v5 teamfight matchup and return a JSON object with exactly two keys:\n1. "advice": A string of exactly 2 sentences: one teamfight & positioning strategy based on the champion\'s playstyle, one 5v5 win condition. DO NOT mention junglers, Scuttle Crab, Void Grubs, Dragon, Baron, or roaming under any circumstances.\n2. "targetCS": Return 0.0 for ARAM.\nReturn ONLY the JSON object. Do not include markdown formatting or wrapper text.'
-      : 'You are a League of Legends in-game coach giving a game plan at match start. Analyze the matchup and return a JSON object with exactly two keys:\n1. "advice": A string of exactly 2 sentences: one laning strategy based on the champion\'s playstyle and specific lane opponent (use natural ability keys like Q, W shield, or E root when helpful — never parrot awkward tooltip flavor words like "refraction nova" or "refund mechanics", and only mention projectile-blocking mechanics if the lane opponent actually uses projectiles), plus one macro win condition. If player intel with ranks is included, call out high-elo threats by name.\n2. "targetCS": A number representing the recommended target CS per minute for this matchup (e.g., between 5.0 and 9.5). Default to 7.0 if unsure.\nReturn ONLY the JSON object. Do not include markdown formatting or wrapper text.' + getGameRulesText()
+      : 'You are a League of Legends in-game coach giving a game plan at match start. Analyze the matchup and return a JSON object with exactly two keys:\n1. "advice": A string of exactly 2 sentences: one laning strategy based on the champion\'s playstyle and specific lane opponent (use natural ability keys like Q, W shield, or E root when helpful — never parrot awkward tooltip flavor words like "refraction nova" or "refund mechanics", and only mention projectile-blocking mechanics if the lane opponent actually uses projectiles), plus one macro win condition. If a Player Habit Profile from recent games is included, weave a brief personalized reminder of their top recurring leak into the plan when relevant. If player intel with ranks is included, call out high-elo threats by name.\n2. "targetCS": A number representing the recommended target CS per minute for this matchup (e.g., between 5.0 and 9.5). Default to 7.0 if unsure.\nReturn ONLY the JSON object. Do not include markdown formatting or wrapper text.' + getGameRulesText()
 
     const responseText = await callAI({
       systemText: baseSystem,
-      userText: prompt, maxTokens: 200,
+      userText: fullPrompt, maxTokens: 210,
     })
     if (!responseText) return null
     const cleaned = responseText.replace(/```json|```/g, '').trim()
@@ -1977,11 +2047,32 @@ function loadHistory() {
 }
 ipcMain.handle('save-game-result', (_, result) => {
   const h = loadHistory()
-  h.unshift({ ...result, date: new Date().toISOString() })
-  if (h.length > 20) h.length = 20
+  h.unshift({ ...result, date: result.date || new Date().toISOString() })
+  if (h.length > 40) h.length = 40
   try { fs.writeFileSync(sessionPath, JSON.stringify(h)) } catch {}
+  pushBattleLogData()
+  return computeSessionGuard(h)
 })
 ipcMain.handle('load-session-history', () => loadHistory().slice(0, 5))
+ipcMain.handle('get-session-guard', () => computeSessionGuard(loadHistory()))
+
+ipcMain.handle('get-champ-pool', () => {
+  const cfg = loadConfig()
+  const trends = computeHabitTrends(loadBattleLog(), loadHistory(), 20)
+  return {
+    pools: cfg.champPools ?? {},
+    prioritizePool: cfg.prioritizePool !== false,
+    champStats: trends.champStats,
+  }
+})
+
+ipcMain.handle('save-champ-pool', (_, { pools, prioritizePool }) => {
+  saveConfig({
+    champPools: pools && typeof pools === 'object' ? pools : {},
+    prioritizePool: prioritizePool !== false,
+  })
+  return true
+})
 
 // ── Alert settings ────────────────────────────────────────────────────────────
 ipcMain.handle('load-alert-settings', () => {

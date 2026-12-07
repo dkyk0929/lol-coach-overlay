@@ -118,6 +118,83 @@ body {
 #analysis-text.loading { color: var(--text-muted); font-style: italic; }
 #analysis-text.no-ai   { color: var(--text-muted); }
 
+/* ── Death Recap & Self-Tagging ── */
+.hidden { display: none !important; }
+
+#death-recap {
+  border-top: 1px solid var(--border-color);
+  padding: 6px 14px 7px;
+  flex-shrink: 0;
+  max-height: 145px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  -webkit-app-region: no-drag;
+}
+#death-recap-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dr-title {
+  font-family: var(--font-sans);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: var(--gold);
+}
+.dr-hint {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  color: var(--text-muted);
+}
+#death-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+#death-list::-webkit-scrollbar { width: 4px; }
+#death-list::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 2px; }
+
+.dr-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(243, 198, 111, 0.08);
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+.dr-time   { color: var(--red); font-weight: 700; min-width: 34px; }
+.dr-killer { color: var(--text-primary); min-width: 95px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dr-gold   { color: var(--text-muted); font-size: 9.5px; min-width: 48px; }
+.dr-gold.high { color: var(--gold); font-weight: 700; }
+.dr-obj    { color: var(--red); font-size: 9px; background: rgba(255, 77, 109, 0.12); padding: 1px 5px; border-radius: 3px; white-space: nowrap; }
+.dr-tags   { margin-left: auto; display: flex; gap: 4px; flex-wrap: nowrap; }
+.dr-tag {
+  background: rgba(140, 150, 171, 0.08);
+  border: 1px solid rgba(140, 150, 171, 0.22);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: all 0.12s;
+}
+.dr-tag:hover { border-color: var(--teal); color: var(--text-primary); }
+.dr-tag.active {
+  background: rgba(0, 222, 201, 0.18);
+  border-color: var(--teal);
+  color: var(--teal);
+  font-weight: 700;
+}
+
 /* ── Key events ── */
 #key-events {
   border-top: 1px solid var(--border-color);

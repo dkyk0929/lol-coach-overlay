@@ -1,5 +1,8 @@
 ## Rift SensAI v3.1.3 - Taller Single-Page Battle Log & Post-Game, Proportional Color-Coded Death Bars & Ghost Entry Fix
 
+![Battle Log Trends dashboard](docs/screenshots/battle-log-trends.jpg)
+![Expanded match breakdown with auto-tagged deaths](docs/screenshots/battle-log-match.png)
+
 - **Taller No-Scroll Windows**:
   - **Battle Log** resized to `820×860` (resizable, auto-clamped to your screen height) so almost the entire Trends dashboard and ~18+ matches fit on a single page without scrolling.
   - **Post-Game Summary** (`880px` wide) now dynamically sizes its height to your death count (up to 12 deaths, clamped to screen height) so the full AI summary, Habit Drill badge, and every death row show on one page without scrolling.

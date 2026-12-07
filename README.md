@@ -23,6 +23,16 @@ Three AI champion recommendations based on your role, the enemy picks, your alli
 
 ![Champ Select window with bans, both teams and three AI pick recommendations](docs/screenshots/champ-select.png)
 
+### Battle Log Trends: cross-game habit memory
+Tracks your active 1-habit drill, top recurring leaks, early deaths, unspent gold on death, CS/min drop-off, session fatigue & time-of-day win rates, color-coded death causes, and champion pool performance across your last 20 matches.
+
+![Battle Log Trends dashboard showing active drill, top recurring leaks, session fatigue, color-coded death causes, and champion pool stats](docs/screenshots/battle-log-trends.jpg)
+
+### Habit-Aware Post-Game Analysis & Auto-Tagged Deaths
+Every match saves an expanded breakdown with habit-aware AI coaching, early-to-late CS split, average unspent gold on death, and auto-tagged death chips (`Gank`, `Greedy`, `Bad Fight`, `Caught`, `Outplayed`).
+
+![Expanded Battle Log match row showing habit-aware AI analysis, CS split, average gold on death, and auto-tagged death chips](docs/screenshots/battle-log-match.png)
+
 ---
 
 ## Features

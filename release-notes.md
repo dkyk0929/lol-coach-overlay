@@ -1,3 +1,8 @@
+## Rift SensAI v3.1.4 - Audible Minimap-Glance Chime Fix & Preview Button
+
+- **Fixed Silent Minimap Chime**: `playTone` now automatically resumes a suspended Web Audio `AudioContext` (previously tones stayed silent if you hadn't hovered over the overlay bar before entering League), and boosted the chime from a near-inaudible `55ms / 0.06` blip to a crisp, clearly audible `1046Hz` triangle ping (`140ms / 0.22`).
+- **Preview Button (`▶`)**: Added a `▶` test button right next to the Minimap-Glance Chime toggle in `ℹ️` (and plays a preview ping when toggling ON) so you can verify the exact chime sound anytime.
+
 ## Rift SensAI v3.1.3 - Taller Single-Page Battle Log & Post-Game, Proportional Color-Coded Death Bars & Ghost Entry Fix
 
 ![Battle Log Trends dashboard](docs/screenshots/battle-log-trends.jpg)

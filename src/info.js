@@ -18,7 +18,7 @@ $('btn-gh').addEventListener('click', () => {
 window.infoWindow.getVersion().then((v) => {
   $('version-text').textContent = `v${v}`
 }).catch(() => {
-  $('version-text').textContent = 'v3.1.3'
+  $('version-text').textContent = 'v3.1.4'
 })
 
 // Climb mode toggles
@@ -38,6 +38,10 @@ function applyPrefs(prefs) {
 
 window.infoWindow.getOverlayState?.().then(applyPrefs).catch(() => {})
 window.infoWindow.onOverlayPrefs?.(applyPrefs)
+
+$('test-chime')?.addEventListener('click', () => {
+  window.infoWindow.testMinimapChime?.()
+})
 
 $('toggle-chime')?.addEventListener('click', async () => {
   const prefs = await window.infoWindow.toggleMinimapChime()

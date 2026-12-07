@@ -260,6 +260,7 @@ let overlayPrefs = { minimapChime: true, quietClimbMode: false }
 let currentActiveDrill = null
 
 window.lolCoach.onSetTtsMuted((muted) => setTTSMuted(muted, false))
+window.lolCoach.onTestMinimapChime?.(() => playMinimapChime())
 window.lolCoach.onOverlayPrefs?.((p) => {
   if (!p) return
   overlayPrefs.minimapChime = !!p.minimapChime
@@ -1918,19 +1919,21 @@ const audioCtx = new (window.AudioContext || window.webkitAudioContext)()
 
 function playTone(freq, dur, vol = 0.18, type = 'sine') {
   try {
+    if (audioCtx.state === 'suspended') audioCtx.resume()
+    const now = audioCtx.currentTime
     const osc = audioCtx.createOscillator(), gain = audioCtx.createGain()
     osc.connect(gain); gain.connect(audioCtx.destination)
-    osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime)
-    gain.gain.setValueAtTime(0, audioCtx.currentTime)
-    gain.gain.linearRampToValueAtTime(vol, audioCtx.currentTime + 0.01)
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur)
-    osc.start(audioCtx.currentTime); osc.stop(audioCtx.currentTime + dur)
+    osc.type = type; osc.frequency.setValueAtTime(freq, now)
+    gain.gain.setValueAtTime(0.0001, now)
+    gain.gain.linearRampToValueAtTime(vol, now + 0.012)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur)
+    osc.start(now); osc.stop(now + dur + 0.02)
   } catch {}
 }
 
 function playWarningSound() { playTone(880, 0.12); setTimeout(() => playTone(880, 0.12), 160) }
 function playUrgentSound()  { playTone(660, 0.13, 0.25); setTimeout(() => playTone(990, 0.18, 0.25), 140) }
-function playMinimapChime() { playTone(520, 0.055, 0.06, 'sine') }
+function playMinimapChime() { playTone(1046, 0.14, 0.22, 'triangle') }
 
 document.addEventListener('mousemove', () => { if (audioCtx.state === 'suspended') audioCtx.resume() }, { once: true })
 

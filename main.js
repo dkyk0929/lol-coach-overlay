@@ -224,8 +224,18 @@ ipcMain.handle('tts-toggle', () => {
 
 ipcMain.handle('toggle-minimap-chime', () => {
   const cfg = loadConfig()
-  saveConfig({ minimapChime: !(cfg.minimapChime !== false) })
+  const next = !(cfg.minimapChime !== false)
+  saveConfig({ minimapChime: next })
+  if (next && mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('test-minimap-chime')
+  }
   return broadcastOverlayPrefs()
+})
+
+ipcMain.on('test-minimap-chime', () => {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('test-minimap-chime')
+  }
 })
 
 ipcMain.handle('toggle-quiet-climb', () => {

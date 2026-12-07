@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('infoWindow', {
   getVersion:         () => ipcRenderer.invoke('get-version'),
   getOverlayState:    () => ipcRenderer.invoke('get-overlay-state'),
   toggleMinimapChime: () => ipcRenderer.invoke('toggle-minimap-chime'),
+  testMinimapChime:   () => ipcRenderer.send('test-minimap-chime'),
   toggleQuietClimb:   () => ipcRenderer.invoke('toggle-quiet-climb'),
   onOverlayPrefs:     (cb) => ipcRenderer.on('overlay-prefs', (_, p) => cb(p)),
 })

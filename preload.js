@@ -3,8 +3,9 @@ const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('lolCoach', {
   onGameData:       (cb) => ipcRenderer.on('game-data', (_, data) => cb(data)),
   onGameNotRunning: (cb) => ipcRenderer.on('game-not-running', () => cb()),
-  onSetTtsMuted:    (cb) => ipcRenderer.on('set-tts-muted', (_, m) => cb(m)),
-  onOverlayPrefs:   (cb) => ipcRenderer.on('overlay-prefs', (_, p) => cb(p)),
+  onSetTtsMuted:      (cb) => ipcRenderer.on('set-tts-muted', (_, m) => cb(m)),
+  onTestMinimapChime: (cb) => ipcRenderer.on('test-minimap-chime', () => cb()),
+  onOverlayPrefs:     (cb) => ipcRenderer.on('overlay-prefs', (_, p) => cb(p)),
   getOverlayState:  ()   => ipcRenderer.invoke('get-overlay-state'),
   notifyTtsMuted:   (m)  => ipcRenderer.send('set-tts-state', m),
   closeWindow:      () => ipcRenderer.send('close-window'),

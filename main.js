@@ -80,9 +80,10 @@ function createBattleLogWindow() {
     battleLogWindow.focus(); return
   }
   const { width: sw, height: sh } = screen.getPrimaryDisplay().workAreaSize
-  const w = 720, h = 540
+  const w = 820, h = Math.min(860, Math.max(540, sh - 60))
   battleLogWindow = new BrowserWindow({
     width: w, height: h,
+    minWidth: 660, minHeight: 480,
     x: Math.floor((sw - w) / 2),
     y: Math.floor((sh - h) / 2),
     transparent: true,
@@ -90,7 +91,7 @@ function createBattleLogWindow() {
     frame: false,
     alwaysOnTop: true,
     skipTaskbar: false,
-    resizable: false,
+    resizable: true,
     hasShadow: false,
     focusable: true,
     webPreferences: {
@@ -1339,11 +1340,12 @@ let postGameWindow = null
 function createPostGameWindow(data) {
   if (postGameWindow && !postGameWindow.isDestroyed()) postGameWindow.close()
   const { width: sw, height: sh } = screen.getPrimaryDisplay().workAreaSize
-  const hasDeaths = Array.isArray(data?.deathLog) && data.deathLog.length > 0
-  const w = 860, h = hasDeaths ? 520 : 360
+  const deathCount = Array.isArray(data?.deathLog) ? data.deathLog.length : 0
+  const targetH = deathCount > 0 ? (415 + Math.min(deathCount, 12) * 37) : 370
+  const w = 880, h = Math.min(targetH, Math.max(480, sh - 60))
   postGameWindow = new BrowserWindow({
     width: w, height: h,
-    minWidth: 740, minHeight: 340,
+    minWidth: 740, minHeight: 360,
     x: Math.floor((sw - w) / 2),
     y: Math.floor((sh - h) / 2),
     transparent: true,

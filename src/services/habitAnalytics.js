@@ -3,9 +3,13 @@
 
 const DEATH_TAGS = ['Gank', 'Greedy', 'Bad Fight', 'Caught', 'Outplayed']
 
+function isGhostMatch(e) {
+  return !e || (!e.champion && !(e.gameTime > 60))
+}
+
 function mergeMatchLogs(battleLog = [], history = []) {
-  const safeBL = Array.isArray(battleLog) ? battleLog : []
-  const safeHist = Array.isArray(history) ? history : []
+  const safeBL = (Array.isArray(battleLog) ? battleLog : []).filter(e => !isGhostMatch(e))
+  const safeHist = (Array.isArray(history) ? history : []).filter(e => !isGhostMatch(e))
 
   const usedBL = new Set()
   const merged = safeHist.map(h => {

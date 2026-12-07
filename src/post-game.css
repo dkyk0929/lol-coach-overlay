@@ -125,7 +125,7 @@ body {
 /* ── Analysis ── */
 #analysis {
   flex: 0 1 auto;
-  max-height: 195px;
+  max-height: 245px;
   padding: 12px 16px 10px;
   min-height: 0;
   overflow-y: auto;

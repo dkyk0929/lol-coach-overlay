@@ -686,6 +686,11 @@ function showPostGameRecap() {
   state.running = false  // prevent re-trigger on repeated game-not-running events
   broadcastDashboard()
 
+  // Never save ghost 0/0/0 records from unsupported modes (League Classic / Arena) or aborted loads
+  if (state.unsupportedMode || state.gameTime < 60 || !state.myChampion) {
+    return
+  }
+
   const duration = fmtTime(state.gameTime)
   const kda      = `${state.kills}/${state.deaths}/${state.assists}`
   const cspm     = state.gameTime > 60 ? (state.cs / (state.gameTime / 60)).toFixed(1) : '0.0'

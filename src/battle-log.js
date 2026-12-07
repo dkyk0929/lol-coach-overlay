@@ -39,20 +39,26 @@ function escapeHtml(str) {
   return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
+function isGhostEntry(e) {
+  return !e || (!e.champion && !(e.gameTime > 60))
+}
+
 function mergeEntries(battleLog = [], history = []) {
+  const cleanBL = (battleLog || []).filter(e => !isGhostEntry(e))
+  const cleanHist = (history || []).filter(e => !isGhostEntry(e))
   const usedBL = new Set()
-  const merged = history.map(h => {
+  const merged = cleanHist.map(h => {
     const hDate = new Date(h.date).getTime()
     let idx = -1
     if (h.matchId) {
-      idx = battleLog.findIndex((b, i) => !usedBL.has(i) && b.matchId && b.matchId === h.matchId)
+      idx = cleanBL.findIndex((b, i) => !usedBL.has(i) && b.matchId && b.matchId === h.matchId)
     }
     if (idx === -1 && !isNaN(hDate)) {
-      idx = battleLog.findIndex((b, i) => !usedBL.has(i) && Math.abs(new Date(b.date).getTime() - hDate) < 180000)
+      idx = cleanBL.findIndex((b, i) => !usedBL.has(i) && Math.abs(new Date(b.date).getTime() - hDate) < 180000)
     }
     if (idx !== -1) {
       usedBL.add(idx)
-      const b = battleLog[idx]
+      const b = cleanBL[idx]
       return {
         ...h,
         ...b,
@@ -64,8 +70,8 @@ function mergeEntries(battleLog = [], history = []) {
     return { ...h, deathLog: Array.isArray(h.deathLog) ? h.deathLog : [] }
   })
 
-  for (let i = 0; i < battleLog.length; i++) {
-    if (!usedBL.has(i)) merged.push(battleLog[i])
+  for (let i = 0; i < cleanBL.length; i++) {
+    if (!usedBL.has(i)) merged.push(cleanBL[i])
   }
 
   merged.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
@@ -173,16 +179,18 @@ function renderTrends(t) {
   const objSub = 'within 60s of obj spawn'
 
   const maxTag = Math.max(1, ...(t.deathTags ?? []).map(x => x.count))
+  const tagSlug = (tag) => String(tag || '').toLowerCase().replace(/\s+/g, '-')
   const tagsHtml = t.taggedDeathsTotal > 0
     ? `<div class="t-section">
         <div class="t-section-title">DEATH CAUSES (${t.taggedDeathsTotal} TAGGED)</div>
         <div class="t-bars">
           ${t.deathTags.filter(x => x.count > 0).map(x => {
             const pct = Math.round((x.count / t.taggedDeathsTotal) * 100)
-            const w   = Math.round((x.count / maxTag) * 100)
+            const w   = Math.max(4, Math.round((x.count / maxTag) * 100))
+            const slug = tagSlug(x.tag)
             return `<div class="t-bar-row">
-              <span class="t-bar-label">${escapeHtml(x.tag)}</span>
-              <div class="t-bar-track"><div class="t-bar-fill" style="width:${w}%"></div></div>
+              <span class="t-bar-label tag-${slug}">${escapeHtml(x.tag)}</span>
+              <div class="t-bar-track"><div class="t-bar-fill tag-${slug}" data-w="${w}"></div></div>
               <span class="t-bar-val">${x.count} (${pct}%)</span>
             </div>`
           }).join('')}
@@ -283,6 +291,10 @@ function renderTrends(t) {
     ${tagsHtml}
     ${champsHtml}
   `
+  // Apply bar widths via JS property so strict CSP never forces 100% width
+  el.querySelectorAll('.t-bar-fill[data-w]').forEach(bar => {
+    bar.style.width = `${bar.dataset.w}%`
+  })
 }
 
 function fmtTime(s) {

@@ -1305,9 +1305,10 @@ function createPostGameWindow(data) {
   if (postGameWindow && !postGameWindow.isDestroyed()) postGameWindow.close()
   const { width: sw, height: sh } = screen.getPrimaryDisplay().workAreaSize
   const hasDeaths = Array.isArray(data?.deathLog) && data.deathLog.length > 0
-  const w = 780, h = hasDeaths ? 430 : 320
+  const w = 860, h = hasDeaths ? 520 : 360
   postGameWindow = new BrowserWindow({
     width: w, height: h,
+    minWidth: 740, minHeight: 340,
     x: Math.floor((sw - w) / 2),
     y: Math.floor((sh - h) / 2),
     transparent: true,
@@ -1315,7 +1316,7 @@ function createPostGameWindow(data) {
     frame: false,
     alwaysOnTop: true,
     skipTaskbar: true,
-    resizable: false,
+    resizable: true,
     hasShadow: false,
     focusable: true,   // needs to be clickable so user can close it
     webPreferences: {

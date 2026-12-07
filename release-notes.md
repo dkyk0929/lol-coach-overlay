@@ -1,3 +1,8 @@
+## Rift SensAI v3.0.2 - More Readable Post-Game Summary & Layout Balance
+
+- **Larger, Easier-to-Read Post-Game Window**: Increased the Post-Game summary window (`860×520`, now resizable) and bumped typography across the AI summary (`13.5px`), header (`15px`), death recap rows (`12px`), and tag buttons (`10px`).
+- **Cleaner Layout Balance**: Removed the unused gap under the AI summary so the Death Recap list expands naturally and shows more deaths without clipping.
+
 ## Rift SensAI v3.0.1 - Auto-Detected Comfort Champion Pool
 
 - **Auto-Detected Comfort Pool in Champ Select**: Your comfort pool per role now populates automatically with zero typing — combining your most-played, winning champions for that role from local match history with your top **League Client Champion Mastery** picks as an instant cold-start fallback.

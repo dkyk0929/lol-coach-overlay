@@ -23,14 +23,17 @@ function escapeHtml(str) {
 }
 
 function renderDeaths(d) {
-  const wrap = document.getElementById('death-recap')
-  const list = document.getElementById('death-list')
+  const appEl = document.getElementById('app')
+  const wrap  = document.getElementById('death-recap')
+  const list  = document.getElementById('death-list')
   if (!wrap || !list) return
   if (!d.deathLog || !d.deathLog.length) {
     wrap.classList.add('hidden')
+    appEl?.classList.add('no-deaths')
     return
   }
   wrap.classList.remove('hidden')
+  appEl?.classList.remove('no-deaths')
   list.innerHTML = d.deathLog.map((death, idx) => {
     const goldVal = typeof death.pocketGold === 'number' ? death.pocketGold : null
     const goldCls = goldVal !== null && goldVal >= 1200 ? 'dr-gold high' : 'dr-gold'

@@ -299,10 +299,91 @@ function computeSessionGuard(history = [], nowMs = Date.now()) {
   }
 }
 
+// Auto-detect up to 5 comfort champions per role from local match history,
+// supplemented by LCU Champion Mastery for cold-start roles.
+function computeAutoChampPools(battleLog = [], history = [], masteryChamps = [], excludedPools = {}) {
+  const all = mergeMatchLogs(battleLog, history).slice(0, 40)
+  const roles = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
+  const byRole = {}
+  const overall = {}
+
+  const addEntry = (map, champ, res) => {
+    if (!champ || champ === '?' || champ === 'Unknown') return
+    if (!map[champ]) map[champ] = { champion: champ, games: 0, wins: 0, losses: 0 }
+    map[champ].games++
+    if (res === 'Win') map[champ].wins++
+    else if (res === 'Lose') map[champ].losses++
+  }
+
+  for (const g of all) {
+    if (g.isARAM) continue
+    addEntry(overall, g.champion, g.result)
+    const pos = String(g.position || '').toUpperCase()
+    if (roles.includes(pos)) {
+      if (!byRole[pos]) byRole[pos] = {}
+      addEntry(byRole[pos], g.champion, g.result)
+    }
+  }
+
+  const rankEntries = (map, excludedSet) => {
+    return Object.values(map)
+      .filter(c => !excludedSet.has(c.champion.toLowerCase()))
+      // Skip clear slump picks (0W-3L or worse)
+      .filter(c => !(c.games >= 3 && c.wins === 0 && c.losses >= 3))
+      .map(c => ({
+        ...c,
+        score: c.games * 2 + c.wins - c.losses * 0.75,
+      }))
+      .sort((a, b) => b.score - a.score || b.games - a.games)
+      .map(c => c.champion)
+  }
+
+  const safeMastery = Array.isArray(masteryChamps) ? masteryChamps.filter(Boolean) : []
+  const result = {}
+
+  const fillPool = (key, roleMap) => {
+    const excluded = new Set(
+      (Array.isArray(excludedPools?.[key]) ? excludedPools[key] : []).map(s => String(s).toLowerCase())
+    )
+    const picked = []
+    const seen = new Set()
+    const pushIfValid = (name) => {
+      if (!name) return
+      const lo = name.toLowerCase()
+      if (seen.has(lo) || excluded.has(lo) || picked.length >= 5) return
+      seen.add(lo)
+      picked.push(name)
+    }
+
+    // 1. Role-specific match history first
+    for (const c of rankEntries(roleMap || {}, excluded)) pushIfValid(c)
+    // 2. If fewer than 3 champions in this role, supplement from LCU Champion Mastery
+    if (picked.length < 3) {
+      for (const c of safeMastery) {
+        pushIfValid(c)
+        if (picked.length >= 4) break
+      }
+    }
+    // 3. Final fallback: overall non-ARAM match history if mastery wasn't available
+    if (picked.length < 3) {
+      for (const c of rankEntries(overall, excluded)) {
+        pushIfValid(c)
+        if (picked.length >= 4) break
+      }
+    }
+    result[key] = picked
+  }
+
+  for (const r of roles) fillPool(r, byRole[r])
+  fillPool('ALL', overall)
+  return result
+}
+
 module.exports = {
   DEATH_TAGS,
   mergeMatchLogs,
   computeHabitTrends,
   buildPersonalHabitPrompt,
   computeSessionGuard,
+  computeAutoChampPools,
 }

@@ -30,9 +30,10 @@
   </div>
 
   <div id="pool-bar">
-    <span id="pool-label">MY POOL</span>
+    <span id="pool-label">AUTO POOL</span>
     <div id="pool-chips"></div>
-    <input id="pool-input" type="text" placeholder="+ Add champ (Enter)" maxlength="24" autocomplete="off">
+    <input id="pool-input" type="text" list="champ-datalist" placeholder="+ Pin champ" maxlength="24" autocomplete="off">
+    <datalist id="champ-datalist"></datalist>
     <label id="pool-toggle-wrap" title="Prioritize your comfort pool in AI recommendations">
       <input type="checkbox" id="pool-prioritize" checked>
       <span>Prioritize</span>

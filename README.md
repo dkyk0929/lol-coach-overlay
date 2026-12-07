@@ -37,9 +37,11 @@ Three AI champion recommendations based on your role, the enemy picks, your alli
 - **Fast updates**: the game is polled every 500 ms, and alerts and voice callouts appear straight away.
 
 **Before and after the game**
-- **Champ select picks**: AI recommendations that account for bans, allies and enemies.
+- **Champ select picks & auto comfort pool**: AI recommendations account for bans, allies, enemies, and your auto-detected comfort champion pool (learned from your role history and League Client mastery, with 1-click dismiss or optional pin).
 - **Matchup brief**: once per game, the AI researches your matchup and itemization with live web search, then uses that research in its in-game tips.
-- **Post-game analysis** and a recent-games view.
+- **Post-game death recap & self-tagging**: breaks down every death (timestamp, killer, unspent gold, objective proximity) with 1-click tags (`Gank`, `Greedy`, `Bad Fight`, `Caught`, `Outplayed`).
+- **Battle Log & cross-game Trends**: tracks recurring leaks across your last 20 matches (early `<4:00` deaths, unspent gold on death, `0–15m` vs. `15m+` CS/min drop-off, death cause bars, and champion pool win rates) and feeds your habit profile back into AI coaching.
+- **Session & tilt guardrail**: tracks your active session record and 3-game ranked block between matches, with reset reminders on 2+ loss streaks.
 
 **Accurate by design**
 - **Item recipes** come from Riot's official Data Dragon feed, so the AI isn't guessing builds.

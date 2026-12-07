@@ -1,3 +1,9 @@
+## Rift SensAI v3.0.1 - Auto-Detected Comfort Champion Pool
+
+- **Auto-Detected Comfort Pool in Champ Select**: Your comfort pool per role now populates automatically with zero typing — combining your most-played, winning champions for that role from local match history with your top **League Client Champion Mastery** picks as an instant cold-start fallback.
+- **Light Override & Autocomplete**: Dismiss any auto-detected pick with one click (`×`), or optionally pin a new pick you're learning using Data Dragon champion autocomplete.
+- **Docs**: Updated `README.md` with the v3.0 cross-game climbing features.
+
 ## Rift SensAI v3.0 - Cross-Game Habit Memory, Death Tagging & Session Guardrail
 
 Rift SensAI v3.0 keeps the real-time live co-pilot HUD intact and layers a cross-game climbing intelligence engine underneath — working 100% locally with no Riot API key required.

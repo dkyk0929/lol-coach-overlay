@@ -14,9 +14,12 @@ let lastAIPromptKey = null
 let aiPending       = false
 
 let csState = null   // latest full cs-update payload
-let champPools     = {}     // { TOP: ['Garen', ...], MIDDLE: ['Mel', ...] }
+let autoPools      = {}     // auto-detected per-role pools from match history + LCU mastery
+let champPools     = {}     // optional manually pinned champs per role
+let excludedPools  = {}     // auto-detected champs dismissed by user per role
 let prioritizePool = true
 let recentChampStats = []   // [{ champion, games, wins, losses, wr }]
+let allChampions   = []     // sorted champion names for autocomplete
 let poolLoaded     = false
 
 async function ensurePoolLoaded() {
@@ -25,11 +28,18 @@ async function ensurePoolLoaded() {
   try {
     const res = await window.cs.getChampPool()
     if (res) {
+      autoPools = res.autoPools ?? {}
       champPools = res.pools ?? {}
+      excludedPools = res.excludedPools ?? {}
       prioritizePool = res.prioritizePool !== false
       recentChampStats = Array.isArray(res.champStats) ? res.champStats : []
+      allChampions = Array.isArray(res.allChampions) ? res.allChampions : []
       const cb = document.getElementById('pool-prioritize')
       if (cb) cb.checked = prioritizePool
+      const dl = document.getElementById('champ-datalist')
+      if (dl && allChampions.length) {
+        dl.innerHTML = allChampions.map(c => `<option value="${escapeHtml(c)}"></option>`).join('')
+      }
     }
   } catch {}
 }
@@ -38,28 +48,60 @@ function getPoolKey(pos) {
   return (pos && pos !== 'UNKNOWN') ? pos : 'ALL'
 }
 
-function getCurrentPool() {
+// Effective pool combines optional manually pinned champs + auto-detected champs (up to 5 total)
+function getEffectivePoolEntries() {
   const key = getPoolKey(csState?.position)
-  return Array.isArray(champPools[key]) ? champPools[key] : []
+  const pinned = Array.isArray(champPools[key]) ? champPools[key] : []
+  const auto   = Array.isArray(autoPools[key])  ? autoPools[key]  : []
+  const excl   = new Set((Array.isArray(excludedPools[key]) ? excludedPools[key] : []).map(s => s.toLowerCase()))
+
+  const out = []
+  const seen = new Set()
+  for (const name of pinned) {
+    const lo = name.toLowerCase()
+    if (seen.has(lo) || out.length >= 5) continue
+    seen.add(lo)
+    out.push({ name, source: 'pinned' })
+  }
+  for (const name of auto) {
+    const lo = name.toLowerCase()
+    if (seen.has(lo) || excl.has(lo) || out.length >= 5) continue
+    seen.add(lo)
+    out.push({ name, source: 'auto' })
+  }
+  return out
+}
+
+function getCurrentPool() {
+  return getEffectivePoolEntries().map(e => e.name)
 }
 
 function renderPoolBar() {
-  const posKey = getPoolKey(csState?.position)
-  const short  = POS_SHORT[csState?.position] || ''
-  const label  = document.getElementById('pool-label')
-  if (label) label.textContent = short ? `MY ${short} POOL` : 'MY POOL'
+  const short = POS_SHORT[csState?.position] || ''
+  const entries = getEffectivePoolEntries()
+  const hasAutoOnly = entries.length > 0 && entries.every(e => e.source === 'auto')
+  const label = document.getElementById('pool-label')
+  if (label) {
+    const prefix = hasAutoOnly ? 'AUTO' : 'MY'
+    label.textContent = short ? `${prefix} ${short} POOL` : `${prefix} POOL`
+    label.title = hasAutoOnly
+      ? 'Auto-detected from your recent games & League Client mastery — click × to dismiss or type to pin'
+      : 'Combines your pinned picks and auto-detected comfort champions'
+  }
 
-  const pool = getCurrentPool()
   const chipsEl = document.getElementById('pool-chips')
   if (chipsEl) {
-    chipsEl.innerHTML = pool.map((name, i) =>
-      `<span class="pool-chip">${escapeHtml(name)}<button class="pool-rm" data-idx="${i}" title="Remove">×</button></span>`
-    ).join('')
+    chipsEl.innerHTML = entries.map((e) => {
+      const cls = e.source === 'auto' ? 'pool-chip auto' : 'pool-chip pinned'
+      const tip = e.source === 'auto' ? 'Auto-detected comfort pick (click × to dismiss)' : 'Pinned comfort pick (click × to remove)'
+      return `<span class="${cls}" title="${tip}">${escapeHtml(e.name)}<button class="pool-rm" data-name="${escapeHtml(e.name)}" data-source="${e.source}" title="Remove">×</button></span>`
+    }).join('')
   }
 
   // Off-pool warning check on hovered or locked champ
   const warnEl = document.getElementById('off-pool-warn')
   if (warnEl) {
+    const pool = entries.map(e => e.name)
     const picked = csState?.myLocked || csState?.myHovered
     const inPool = picked && pool.some(c => c.toLowerCase() === picked.toLowerCase())
     if (picked && pool.length > 0 && !inPool) {
@@ -80,7 +122,7 @@ function renderPoolBar() {
 }
 
 async function savePoolAndRefresh() {
-  await window.cs.saveChampPool({ pools: champPools, prioritizePool }).catch(() => {})
+  await window.cs.saveChampPool({ pools: champPools, excludedPools, prioritizePool }).catch(() => {})
   renderPoolBar()
   if (csState && !csState.myLocked) {
     lastAIPromptKey = null
@@ -94,14 +136,19 @@ document.getElementById('pool-input').addEventListener('keydown', (e) => {
   const raw = input.value.trim()
   if (!raw) return
   const key = getPoolKey(csState?.position)
-  const list = Array.isArray(champPools[key]) ? [...champPools[key]] : []
-  if (list.length >= 5 || list.some(c => c.toLowerCase() === raw.toLowerCase())) {
-    input.value = ''
-    return
+  // Normalize against Data Dragon champion list if exact case-insensitive match exists
+  const canonical = allChampions.find(c => c.toLowerCase() === raw.toLowerCase()) ||
+    (raw.charAt(0).toUpperCase() + raw.slice(1))
+
+  // If previously dismissed from auto pool, un-dismiss it
+  if (Array.isArray(excludedPools[key])) {
+    excludedPools[key] = excludedPools[key].filter(c => c.toLowerCase() !== canonical.toLowerCase())
   }
-  const formatted = raw.charAt(0).toUpperCase() + raw.slice(1)
-  list.push(formatted)
-  champPools[key] = list
+  const list = Array.isArray(champPools[key]) ? [...champPools[key]] : []
+  if (!list.some(c => c.toLowerCase() === canonical.toLowerCase()) && list.length < 5) {
+    list.push(canonical)
+    champPools[key] = list
+  }
   input.value = ''
   savePoolAndRefresh()
 })
@@ -109,10 +156,18 @@ document.getElementById('pool-input').addEventListener('keydown', (e) => {
 document.getElementById('pool-chips').addEventListener('click', (e) => {
   const btn = e.target.closest('.pool-rm')
   if (!btn) return
-  const idx = Number(btn.dataset.idx)
+  const name = btn.dataset.name
+  const source = btn.dataset.source
   const key = getPoolKey(csState?.position)
-  if (!Array.isArray(champPools[key])) return
-  champPools[key].splice(idx, 1)
+  if (!name) return
+  if (source === 'pinned' && Array.isArray(champPools[key])) {
+    champPools[key] = champPools[key].filter(c => c.toLowerCase() !== name.toLowerCase())
+  }
+  if (source === 'auto') {
+    const excl = Array.isArray(excludedPools[key]) ? [...excludedPools[key]] : []
+    if (!excl.some(c => c.toLowerCase() === name.toLowerCase())) excl.push(name)
+    excludedPools[key] = excl
+  }
   savePoolAndRefresh()
 })
 

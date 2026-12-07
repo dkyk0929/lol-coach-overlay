@@ -11,6 +11,7 @@ const {
   computeHabitTrends,
   buildPersonalHabitPrompt,
   computeSessionGuard,
+  computeAutoChampPools,
 } = require('./src/services/habitAnalytics')
 
 let mainWindow
@@ -421,6 +422,8 @@ ipcMain.on('close-recent-games', () => {
 let lcuPort       = null
 let lcuPass       = null
 let lcuSummonerId = null   // cached from /lol-summoner/v1/current-summoner
+let lcuTopMastery = []     // cached top mastery champion names from LCU
+let lcuMasteryFetched = false
 let champIdMap    = {}
 let nameToId      = {}     // display name (lower) → numeric id
 let nameToInternal= {}     // display name (lower) → internal name (e.g. "AurelionSol")
@@ -1393,6 +1396,31 @@ function processChampSelect(session) {
     mainWindow.webContents.send('champ-select-active')
 }
 
+async function fetchLCUMastery() {
+  let list = null
+  try {
+    list = await fetchLCU('/lol-champion-mastery/v1/local-player/champion-mastery')
+  } catch {
+    if (lcuSummonerId) {
+      try {
+        list = await fetchLCU(`/lol-champion-mastery/v1/champion-mastery/by-summoner/${lcuSummonerId}`)
+      } catch {}
+    }
+  }
+  if (!Array.isArray(list) || !list.length) return
+  const sorted = [...list].sort((a, b) => (b.championPoints ?? 0) - (a.championPoints ?? 0))
+  const names = []
+  for (const item of sorted) {
+    const name = champIdMap[item.championId]
+    if (name && !names.includes(name)) names.push(name)
+    if (names.length >= 10) break
+  }
+  if (names.length) {
+    lcuTopMastery = names
+    console.log(`LCU top mastery loaded: ${names.slice(0, 5).join(', ')}`)
+  }
+}
+
 function startLCUPolling() {
   lcuPollInterval = setInterval(async () => {
     const lockPath = findLockfile()
@@ -1405,12 +1433,17 @@ function startLCUPolling() {
       if (port !== lcuPort || password !== lcuPass) {
         lcuPort = port; lcuPass = password
         lcuSummonerId = null   // reset so we re-fetch on next tick
+        lcuMasteryFetched = false
       }
       if (!lcuSummonerId) {
         try {
           const me = await fetchLCU('/lol-summoner/v1/current-summoner')
           if (me?.summonerId) lcuSummonerId = me.summonerId
         } catch { /* not ready yet */ }
+      }
+      if (lcuSummonerId && !lcuMasteryFetched && Object.keys(champIdMap).length > 10) {
+        lcuMasteryFetched = true
+        fetchLCUMastery().catch(() => {})
       }
       const session = await fetchLCU('/lol-champ-select/v1/session')
       processChampSelect(session)
@@ -2058,17 +2091,26 @@ ipcMain.handle('get-session-guard', () => computeSessionGuard(loadHistory()))
 
 ipcMain.handle('get-champ-pool', () => {
   const cfg = loadConfig()
-  const trends = computeHabitTrends(loadBattleLog(), loadHistory(), 20)
+  const bl  = loadBattleLog()
+  const h   = loadHistory()
+  const trends = computeHabitTrends(bl, h, 20)
+  const excludedPools = cfg.excludedAutoPools ?? {}
+  const autoPools = computeAutoChampPools(bl, h, lcuTopMastery, excludedPools)
+  const allChampions = Object.values(champIdMap).sort((a, b) => a.localeCompare(b))
   return {
+    autoPools,
     pools: cfg.champPools ?? {},
+    excludedPools,
     prioritizePool: cfg.prioritizePool !== false,
     champStats: trends.champStats,
+    allChampions,
   }
 })
 
-ipcMain.handle('save-champ-pool', (_, { pools, prioritizePool }) => {
+ipcMain.handle('save-champ-pool', (_, { pools, excludedPools, prioritizePool }) => {
   saveConfig({
     champPools: pools && typeof pools === 'object' ? pools : {},
+    excludedAutoPools: excludedPools && typeof excludedPools === 'object' ? excludedPools : {},
     prioritizePool: prioritizePool !== false,
   })
   return true

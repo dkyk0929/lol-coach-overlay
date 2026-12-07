@@ -248,6 +248,11 @@ body {
   font-size: 9px;
   font-weight: 600;
 }
+.pool-chip.auto {
+  background: rgba(243, 198, 111, 0.08);
+  border-color: rgba(243, 198, 111, 0.28);
+  color: var(--gold);
+}
 .pool-rm {
   background: none;
   border: none;

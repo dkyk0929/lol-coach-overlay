@@ -2,6 +2,7 @@
 
 - **Auto-Tagged Death Recap**: Every death is now automatically classified at match end (`Gank`, `Greedy`, `Bad Fight`, `Caught`, or `Outplayed`) using killer/assister roles, unspent pocket gold, laning vs. mid-game timing, and nearby ally/enemy deaths — so Battle Log Trends fills out automatically with zero clicks.
 - **1-Click Override Still Available**: Auto-detected tags highlight in gold in the Post-Game Death Recap; click any tag to override it manually (highlights in teal) and update Trends immediately.
+- **Climb Mode Defaults**: **Minimap-Glance Chime** is now **ON by default** (toggleable in `ℹ️` / Control Panel), while **Quiet Climb Mode** stays **OFF by default** so live AI coaching & current stats stay active unless you want silence.
 
 ## Rift SensAI v3.1.1 - Climb Mode Toggles in Main Info Panel
 

@@ -256,7 +256,7 @@ function setTTSMuted(muted, notify = true) {
 }
 
 // Control panel can toggle TTS and climb-mode preferences remotely
-let overlayPrefs = { minimapChime: false, quietClimbMode: false }
+let overlayPrefs = { minimapChime: true, quietClimbMode: false }
 let currentActiveDrill = null
 
 window.lolCoach.onSetTtsMuted((muted) => setTTSMuted(muted, false))

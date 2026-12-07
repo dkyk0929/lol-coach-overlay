@@ -195,7 +195,7 @@ function getOverlayPrefs() {
   const cfg = loadConfig()
   return {
     ttsMuted,
-    minimapChime: !!cfg.minimapChime,
+    minimapChime: cfg.minimapChime !== false,
     quietClimbMode: !!cfg.quietClimbMode,
   }
 }
@@ -223,7 +223,7 @@ ipcMain.handle('tts-toggle', () => {
 
 ipcMain.handle('toggle-minimap-chime', () => {
   const cfg = loadConfig()
-  saveConfig({ minimapChime: !cfg.minimapChime })
+  saveConfig({ minimapChime: !(cfg.minimapChime !== false) })
   return broadcastOverlayPrefs()
 })
 

@@ -175,7 +175,7 @@ function renderTrends(t) {
   const maxTag = Math.max(1, ...(t.deathTags ?? []).map(x => x.count))
   const tagsHtml = t.taggedDeathsTotal > 0
     ? `<div class="t-section">
-        <div class="t-section-title">SELF-TAGGED DEATH CAUSES (${t.taggedDeathsTotal} TAGGED)</div>
+        <div class="t-section-title">DEATH CAUSES (${t.taggedDeathsTotal} TAGGED)</div>
         <div class="t-bars">
           ${t.deathTags.filter(x => x.count > 0).map(x => {
             const pct = Math.round((x.count / t.taggedDeathsTotal) * 100)
@@ -189,8 +189,8 @@ function renderTrends(t) {
         </div>
       </div>`
     : `<div class="t-section">
-        <div class="t-section-title">SELF-TAGGED DEATH CAUSES</div>
-        <div class="t-muted-note">Tag your deaths in the Post-Game popup after a match to see what kills you most.</div>
+        <div class="t-section-title">DEATH CAUSES</div>
+        <div class="t-muted-note">Deaths are auto-tagged after each match (and editable in Post-Game) to show what kills you most.</div>
       </div>`
 
   const champsHtml = t.champStats?.length

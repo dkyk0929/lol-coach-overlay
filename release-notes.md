@@ -1,3 +1,8 @@
+## Rift SensAI v3.1.2 - Automatic Death-Cause Tagging
+
+- **Auto-Tagged Death Recap**: Every death is now automatically classified at match end (`Gank`, `Greedy`, `Bad Fight`, `Caught`, or `Outplayed`) using killer/assister roles, unspent pocket gold, laning vs. mid-game timing, and nearby ally/enemy deaths — so Battle Log Trends fills out automatically with zero clicks.
+- **1-Click Override Still Available**: Auto-detected tags highlight in gold in the Post-Game Death Recap; click any tag to override it manually (highlights in teal) and update Trends immediately.
+
 ## Rift SensAI v3.1.1 - Climb Mode Toggles in Main Info Panel
 
 - **1-Click Climb Toggles on Main Bar (`ℹ️`)**: Added the **Minimap-Glance Chime** and **Quiet Climb Mode** toggles directly inside the main bar's `ℹ️` (Info & Settings) window, synced live with the Control Panel (`Ctrl+Shift+C`).

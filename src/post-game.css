@@ -229,6 +229,11 @@ body {
   color: var(--teal);
   font-weight: 700;
 }
+.dr-tag.active.auto {
+  background: rgba(243, 198, 111, 0.14);
+  border-color: rgba(243, 198, 111, 0.55);
+  color: var(--gold);
+}
 
 /* ── Key events ── */
 #key-events {

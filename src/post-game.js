@@ -55,8 +55,10 @@ function renderDeaths(d) {
     const goldStr = goldVal !== null ? `<span class="${goldCls}">${goldVal.toLocaleString()}g</span>` : ''
     const objStr  = death.nearObj ? `<span class="dr-obj" title="Died near ${escapeHtml(death.nearObj)} window">⚠ ${escapeHtml(death.nearObj)}</span>` : ''
     const tagsHtml = DEATH_TAGS.map(t => {
-      const active = death.tag === t ? ' active' : ''
-      return `<button class="dr-tag${active}" data-idx="${idx}" data-tag="${t}">${t}</button>`
+      const isActive = death.tag === t
+      const cls = isActive ? (death.autoTagged ? ' active auto' : ' active') : ''
+      const tip = isActive && death.autoTagged ? 'Auto-detected (click to clear or pick another tag)' : `Tag as ${t}`
+      return `<button class="dr-tag${cls}" data-idx="${idx}" data-tag="${t}" title="${tip}">${t}</button>`
     }).join('')
     return `<div class="dr-row">
       <span class="dr-time">${fmtTime(death.time ?? 0)}</span>
@@ -76,6 +78,7 @@ document.getElementById('death-list').addEventListener('click', (e) => {
   const item = currentData.deathLog?.[idx]
   if (!item) return
   item.tag = item.tag === tag ? null : tag
+  item.autoTagged = false
   renderDeaths(currentData)
   window.postGame.updateDeathTags({ matchId: currentData.matchId, deathLog: currentData.deathLog })
 })
@@ -137,7 +140,8 @@ async function requestAnalysis(d) {
   const deathSummary = (deathLog ?? []).slice(0, 8).map(dd => {
     const gStr = typeof dd.pocketGold === 'number' ? `, ${dd.pocketGold}g unspent` : ''
     const oStr = dd.nearObj ? `, near ${dd.nearObj}` : ''
-    return `${fmtTime(dd.time ?? 0)} to ${dd.killer || '?'}${gStr}${oStr}`
+    const tStr = dd.tag ? `, likely ${dd.tag}` : ''
+    return `${fmtTime(dd.time ?? 0)} to ${dd.killer || '?'}${gStr}${oStr}${tStr}`
   }).join(' | ')
 
   const csSplitStr = (!isARAM && earlyCspm && lateCspm)

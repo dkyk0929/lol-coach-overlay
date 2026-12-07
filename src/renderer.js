@@ -346,6 +346,7 @@ function freshState() {
     enemyTpCount: 0,
     matchId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     deathLog: [],
+    allKills: [],
     csAt15: null,
     activeDrill: currentActiveDrill,
     lastMinimapChimeAt: 90,
@@ -696,6 +697,9 @@ function showPostGameRecap() {
   focusText.style.color = state.gameResult === 'Win' ? '#1FD65F' : state.gameResult === 'Lose' ? '#FF3B3B' : '#C084FC'
   appEl.classList.remove('dimmed')
   backBtn.classList.remove('hidden')  // show ← back button
+
+  // Auto-classify any untagged deaths using killer/assister roles, pocket gold, and nearby teamfight kills
+  autoTagDeaths(state.deathLog, state.allKills, state.isARAM)
 
   const matchDate = new Date().toISOString()
   const earlyCspm = (state.gameTime >= 900 && state.csAt15 !== null)
@@ -1076,6 +1080,15 @@ function checkEvents(events, activeName, allPlayers, myTeam) {
     // Always update last-seen timestamps from kill events — even stale ones
     // give us accurate tracking data for the missing-laner system
     if (ev.EventName === 'ChampionKill') {
+      const killerP = findPlayerByName(allPlayers, ev.KillerName)
+      const victimP = findPlayerByName(allPlayers, ev.VictimName)
+      state.allKills.push({
+        id:           ev.EventID,
+        time:         Math.round(ev.EventTime ?? state.gameTime),
+        killerIsAlly: !!(myTeam && killerP?.team === myTeam),
+        victimIsAlly: !!(myTeam && victimP?.team === myTeam),
+        isMyDeath:    isMeEvent(ev.VictimName, activeName, allPlayers),
+      })
       const allInvolved = [ev.KillerName, ...(ev.Assisters ?? []), ev.VictimName]
       for (const name of allInvolved) {
         const p = findPlayerByName(allPlayers, name)
@@ -1131,6 +1144,11 @@ function checkEvents(events, activeName, allPlayers, myTeam) {
     if (ev.EventName === 'ChampionKill' && isMeEvent(ev.VictimName, activeName, allPlayers)) {
       const killerPlayer = findPlayerByName(allPlayers, ev.KillerName)
       const killerLabel  = killerPlayer?.championName || ev.KillerName || 'Unknown'
+      const killerPos    = (killerPlayer?.position || '').toUpperCase()
+      const assisterRoles = (Array.isArray(ev.Assisters) ? ev.Assisters : []).map(a => {
+        const ap = findPlayerByName(allPlayers, a)
+        return { champion: ap?.championName || a, position: (ap?.position || '').toUpperCase() }
+      })
       let nearObj = null
       if (!state.isARAM) {
         const t = ev.EventTime ?? state.gameTime
@@ -1140,12 +1158,17 @@ function checkEvents(events, activeName, allPlayers, myTeam) {
         else if (t >= 840 && t <= 930) nearObj = 'Rift Herald'
       }
       state.deathLog.push({
-        id:         ev.EventID,
-        time:       Math.round(ev.EventTime ?? state.gameTime),
-        killer:     killerLabel,
-        pocketGold: !stale ? Math.floor(state.currentGold ?? 0) : null,
+        id:            ev.EventID,
+        time:          Math.round(ev.EventTime ?? state.gameTime),
+        killer:        killerLabel,
+        killerPos,
+        assisterCount: assisterRoles.length,
+        assisterRoles: assisterRoles.map(a => a.position).filter(Boolean),
+        myPos:         (state.myPosition || '').toUpperCase(),
+        pocketGold:    !stale ? Math.floor(state.currentGold ?? 0) : null,
         nearObj,
-        tag:        null,
+        tag:           null,
+        autoTagged:    false,
       })
       if (!stale) {
         state.justDied = true
@@ -1955,6 +1978,64 @@ function isAllyObjectiveEvent(ev, myTeam, allPlayers) {
     if (allyCount > 0 || enemyCount > 0) return allyCount >= enemyCount
   }
   return false
+}
+
+function autoTagDeaths(deathLog = [], allKills = [], isARAM = false) {
+  const isLanePartner = (myPos, attackerPos) => {
+    if (!myPos || !attackerPos) return true
+    if (myPos === attackerPos) return true
+    if ((myPos === 'BOTTOM' && attackerPos === 'UTILITY') || (myPos === 'UTILITY' && attackerPos === 'BOTTOM')) return true
+    return false
+  }
+
+  for (const d of deathLog) {
+    if (d.tag) continue
+    const t = d.time ?? 0
+    const gold = typeof d.pocketGold === 'number' ? d.pocketGold : 0
+    const aCount = d.assisterCount ?? 0
+
+    let allyDeathsNearby = 0
+    let enemyDeathsNearby = 0
+    for (const k of allKills) {
+      if (k.id === d.id || k.isMyDeath) continue
+      if (Math.abs((k.time ?? 0) - t) <= 12) {
+        if (k.victimIsAlly) allyDeathsNearby++
+        else enemyDeathsNearby++
+      }
+    }
+
+    let tag = 'Caught'
+    if (isARAM) {
+      if (allyDeathsNearby >= 1 || enemyDeathsNearby >= 1 || aCount >= 2) tag = 'Bad Fight'
+      else if (gold >= 1500) tag = 'Greedy'
+      else if (aCount === 0) tag = 'Outplayed'
+      else tag = 'Caught'
+    } else {
+      const attackerPositions = [d.killerPos, ...(d.assisterRoles ?? [])].filter(Boolean)
+      const jgOrRoamer = attackerPositions.some(pos => pos === 'JUNGLE' || !isLanePartner(d.myPos, pos))
+
+      if (allyDeathsNearby >= 2 || (allyDeathsNearby >= 1 && aCount >= 2 && t >= 600)) {
+        tag = 'Bad Fight'
+      } else if (gold >= 1350) {
+        tag = 'Greedy'
+      } else if (t < 840 && d.myPos !== 'JUNGLE' && jgOrRoamer) {
+        tag = 'Gank'
+      } else if (gold >= 1200 && allyDeathsNearby === 0) {
+        tag = 'Greedy'
+      } else if (aCount >= 1 && allyDeathsNearby === 0 && enemyDeathsNearby === 0) {
+        tag = 'Caught'
+      } else if (allyDeathsNearby >= 1 || enemyDeathsNearby >= 1) {
+        tag = 'Bad Fight'
+      } else if (aCount === 0) {
+        tag = 'Outplayed'
+      } else {
+        tag = 'Caught'
+      }
+    }
+
+    d.tag = tag
+    d.autoTagged = true
+  }
 }
 
 function fmtTime(s) {

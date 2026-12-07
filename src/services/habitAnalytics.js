@@ -177,7 +177,7 @@ function computeHabitTrends(battleLog = [], history = [], limit = 20) {
     const pct = Math.round((top.count / taggedDeathsTotal) * 100)
     topLeaks.push({
       severity: 'info',
-      text: `Top self-tagged death cause: "${top.tag}" (${top.count}/${taggedDeathsTotal} tagged deaths, ${pct}%).`,
+      text: `Top death cause: "${top.tag}" (${top.count}/${taggedDeathsTotal} deaths, ${pct}%).`,
     })
   }
 

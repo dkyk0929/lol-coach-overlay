@@ -13,19 +13,37 @@
 <div id="app">
 
   <div id="header">
-    <span id="title">ℹ️ INFO & LINKS</span>
+    <span id="title">ℹ️ INFO &amp; SETTINGS</span>
     <button id="close-btn" title="Close">✕</button>
   </div>
 
   <div id="content">
     <div class="brand-section">
       <h1 class="brand-name">RIFT SENS<span class="ai-accent">AI</span></h1>
-      <span class="brand-version" id="version-text">v3.1</span>
+      <span class="brand-version" id="version-text">v3.1.1</span>
     </div>
     
     <p class="description">
       A lightweight, real-time overlay designed to improve your League of Legends gameplay with live coaching, jungle tracking, CS deltas, and automated timers.
     </p>
+
+    <div class="modes-section">
+      <div class="hotkeys-title">CLIMB MODES</div>
+      <div class="mode-row">
+        <div class="mode-info">
+          <span class="mode-name">🔔 Minimap-Glance Chime</span>
+          <span class="mode-desc">Soft tick every 14s in lane (1:30–15:00)</span>
+        </div>
+        <button id="toggle-chime" class="mode-toggle">OFF</button>
+      </div>
+      <div class="mode-row">
+        <div class="mode-info">
+          <span class="mode-name">🎯 Quiet Climb Mode</span>
+          <span class="mode-desc">Timers &amp; facts only in-game; silences live AI chatter</span>
+        </div>
+        <button id="toggle-quiet" class="mode-toggle">OFF</button>
+      </div>
+    </div>
 
     <div class="hotkeys-section">
       <div class="hotkeys-title">HOTKEYS</div>

@@ -18,5 +18,33 @@ $('btn-gh').addEventListener('click', () => {
 window.infoWindow.getVersion().then((v) => {
   $('version-text').textContent = `v${v}`
 }).catch(() => {
-  $('version-text').textContent = 'v3.1'
+  $('version-text').textContent = 'v3.1.1'
+})
+
+// Climb mode toggles
+function applyPrefs(prefs) {
+  if (!prefs) return
+  const chimeBtn = $('toggle-chime')
+  const quietBtn = $('toggle-quiet')
+  if (chimeBtn) {
+    chimeBtn.textContent = prefs.minimapChime ? 'ON' : 'OFF'
+    chimeBtn.classList.toggle('active', !!prefs.minimapChime)
+  }
+  if (quietBtn) {
+    quietBtn.textContent = prefs.quietClimbMode ? 'ON' : 'OFF'
+    quietBtn.classList.toggle('active', !!prefs.quietClimbMode)
+  }
+}
+
+window.infoWindow.getOverlayState?.().then(applyPrefs).catch(() => {})
+window.infoWindow.onOverlayPrefs?.(applyPrefs)
+
+$('toggle-chime')?.addEventListener('click', async () => {
+  const prefs = await window.infoWindow.toggleMinimapChime()
+  applyPrefs(prefs)
+})
+
+$('toggle-quiet')?.addEventListener('click', async () => {
+  const prefs = await window.infoWindow.toggleQuietClimb()
+  applyPrefs(prefs)
 })

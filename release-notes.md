@@ -1,3 +1,7 @@
+## Rift SensAI v3.1.1 - Climb Mode Toggles in Main Info Panel
+
+- **1-Click Climb Toggles on Main Bar (`ℹ️`)**: Added the **Minimap-Glance Chime** and **Quiet Climb Mode** toggles directly inside the main bar's `ℹ️` (Info & Settings) window, synced live with the Control Panel (`Ctrl+Shift+C`).
+
 ## Rift SensAI v3.1 - Auto-Graded Habit Drills, Personal Bans, Stat Tilt & Opt-In Climb Toggles
 
 ### New Features (100% Local — Zero Riot API Key or OBS Required)

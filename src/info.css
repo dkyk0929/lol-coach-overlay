@@ -96,6 +96,64 @@ body {
   margin-bottom: 14px;
 }
 
+.modes-section {
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  background: rgba(0, 222, 201, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mode-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.mode-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.mode-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.mode-desc {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+.mode-toggle {
+  flex-shrink: 0;
+  min-width: 48px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color);
+  background: rgba(140, 150, 171, 0.08);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.mode-toggle:hover {
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+.mode-toggle.active {
+  background: rgba(0, 222, 201, 0.16);
+  border-color: var(--teal);
+  color: var(--teal);
+  box-shadow: 0 0 8px var(--teal-glow);
+}
+
 .hotkeys-section {
   border: 1px solid var(--border-color);
   border-radius: 6px;

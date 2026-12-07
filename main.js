@@ -206,6 +206,8 @@ function broadcastOverlayPrefs() {
     mainWindow.webContents.send('overlay-prefs', prefs)
   if (controlPanelWindow && !controlPanelWindow.isDestroyed())
     controlPanelWindow.webContents.send('overlay-state', prefs)
+  if (infoWindow && !infoWindow.isDestroyed())
+    infoWindow.webContents.send('overlay-prefs', prefs)
   return prefs
 }
 
@@ -283,7 +285,7 @@ function createInfoWindow() {
     infoWindow.focus(); return
   }
   const { width: sw, height: sh } = screen.getPrimaryDisplay().workAreaSize
-  const w = 400, h = 480
+  const w = 430, h = 570
   infoWindow = new BrowserWindow({
     width: w, height: h,
     x: Math.floor((sw - w) / 2),

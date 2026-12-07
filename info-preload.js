@@ -1,7 +1,11 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('infoWindow', {
-  openUrl:    (url) => ipcRenderer.send('open-url', url),
-  close:      () => ipcRenderer.send('close-info-window'),
-  getVersion: () => ipcRenderer.invoke('get-version'),
+  openUrl:            (url) => ipcRenderer.send('open-url', url),
+  close:              () => ipcRenderer.send('close-info-window'),
+  getVersion:         () => ipcRenderer.invoke('get-version'),
+  getOverlayState:    () => ipcRenderer.invoke('get-overlay-state'),
+  toggleMinimapChime: () => ipcRenderer.invoke('toggle-minimap-chime'),
+  toggleQuietClimb:   () => ipcRenderer.invoke('toggle-quiet-climb'),
+  onOverlayPrefs:     (cb) => ipcRenderer.on('overlay-prefs', (_, p) => cb(p)),
 })

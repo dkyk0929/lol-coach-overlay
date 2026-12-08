@@ -176,7 +176,7 @@ function renderTrends(t) {
   const csSub  = (t.avgEarlyCspm != null && t.avgLateCspm != null) ? '0–15m vs 15m+ CS/min' : 'needs 18m+ lane games'
 
   const objVal = t.srGamesWithTelemetry > 0 ? String(t.preObjDeaths) : '—'
-  const objSub = 'within 60s of obj spawn'
+  const objSub = 'in 60s before obj spawn'
 
   const maxTag = Math.max(1, ...(t.deathTags ?? []).map(x => x.count))
   const tagSlug = (tag) => String(tag || '').toLowerCase().replace(/\s+/g, '-')

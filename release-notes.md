@@ -1,3 +1,8 @@
+## Rift SensAI v3.1.5 - Accurate Battle Log Trends Stats
+
+- **Session Fatigue now matches its header**: The "Games 1–3 / Game 4+" and "Daytime / Late Night" cards counted your last **40** games while the Trends header said "Last 20 matches", so the numbers didn't add up. They now use the same 20-game window as every other Trends stat.
+- **Pre-objective deaths are counted correctly**: A death used to count if it happened within 60s **either side** of a Dragon or Baron spawn, plus extra time after Void Grubs and Rift Herald spawned. That also caught the minute after each spawn, which inflated the count by chance. Only deaths in the **60s before** a spawn count now, which matches what the stat says. Games recorded before this update keep their old counts until they age out of the 20-game window.
+
 ## Rift SensAI v3.1.4 - Audible Minimap-Glance Chime Fix & Preview Button
 
 - **Fixed Silent Minimap Chime**: `playTone` now automatically resumes a suspended Web Audio `AudioContext` (previously tones stayed silent if you hadn't hovered over the overlay bar before entering League), and boosted the chime from a near-inaudible `55ms / 0.06` blip to a crisp, clearly audible `1046Hz` triangle ping (`140ms / 0.22`).

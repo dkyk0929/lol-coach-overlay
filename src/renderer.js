@@ -1158,10 +1158,14 @@ function checkEvents(events, activeName, allPlayers, myTeam) {
       let nearObj = null
       if (!state.isARAM) {
         const t = ev.EventTime ?? state.gameTime
-        if (Math.abs(state.nextDragonSpawn - t) <= 60) nearObj = 'Dragon'
-        else if (t >= 1140 && Math.abs(state.nextBaronSpawn - t) <= 60) nearObj = 'Baron'
-        else if (t >= 420 && t <= 510) nearObj = 'Void Grubs'
-        else if (t >= 840 && t <= 930) nearObj = 'Rift Herald'
+        // Only the 60s BEFORE a spawn counts. A ±60s window also caught every
+        // death in the minute after each spawn, which inflated the stat by chance.
+        const untilDragon = state.nextDragonSpawn - t
+        const untilBaron  = state.nextBaronSpawn - t
+        if (untilDragon >= 0 && untilDragon <= 60) nearObj = 'Dragon'
+        else if (untilBaron >= 0 && untilBaron <= 60) nearObj = 'Baron'
+        else if (t >= 420 && t < 480) nearObj = 'Void Grubs'
+        else if (t >= 840 && t < 900) nearObj = 'Rift Herald'
       }
       state.deathLog.push({
         id:            ev.EventID,

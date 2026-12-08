@@ -173,7 +173,7 @@ function computeHabitTrends(battleLog = [], history = [], limit = 20) {
   if (preObjDeaths >= 3 && srGamesWithTelemetry >= 2) {
     topLeaks.push({
       severity: 'med',
-      text: `${preObjDeaths} deaths within 60s of an objective spawn — avoid face-checking or overextending right before Dragon/Baron.`,
+      text: `${preObjDeaths} deaths in the 60s before an objective spawn — avoid face-checking or overextending right before Dragon/Baron.`,
     })
   }
   if (taggedDeathsTotal >= 3 && sortedTags[0].count >= 2) {
@@ -185,7 +185,8 @@ function computeHabitTrends(battleLog = [], history = [], limit = 20) {
     })
   }
 
-  const sessionBreakdown = computeSessionBreakdown(all.slice(0, 40))
+  // Same window as every other Trends stat, so the "LAST N MATCHES" header is true here too.
+  const sessionBreakdown = computeSessionBreakdown(games)
 
   const result = {
     sampleSize: games.length,
@@ -244,7 +245,7 @@ function selectActiveHabitDrillFromTrends(t) {
     return {
       id: 'pre_obj_deaths',
       title: '0 deaths near objectives',
-      detail: `${t.preObjDeaths} deaths within 60s of spawns — avoid face-checking before Dragon/Baron`,
+      detail: `${t.preObjDeaths} deaths in the 60s before spawns — avoid face-checking before Dragon/Baron`,
     }
   }
   return {
@@ -302,7 +303,7 @@ function evaluateHabitDrill(drill, matchData) {
       id: drill.id,
       title: drill.title,
       status: pod === 0 ? 'pass' : 'fail',
-      actualText: pod === 0 ? '0 pre-objective deaths' : `${pod} death${pod > 1 ? 's' : ''} within 60s of objective`,
+      actualText: pod === 0 ? '0 pre-objective deaths' : `${pod} death${pod > 1 ? 's' : ''} in the 60s before an objective`,
     }
   }
   const deaths = matchData.deaths ?? 0

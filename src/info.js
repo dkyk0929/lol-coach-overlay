@@ -18,7 +18,7 @@ $('btn-gh').addEventListener('click', () => {
 window.infoWindow.getVersion().then((v) => {
   $('version-text').textContent = `v${v}`
 }).catch(() => {
-  $('version-text').textContent = 'v3.1.4'
+  $('version-text').textContent = 'v3.1.5'
 })
 
 // Climb mode toggles

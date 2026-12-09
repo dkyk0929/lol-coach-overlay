@@ -296,15 +296,7 @@ ipcMain.handle('set-voice-prefs', (_, v) => {
   return broadcastOverlayPrefs()
 })
 
-ipcMain.handle('toggle-bar-visible', () => toggleBarVisible())
 
-let barHidden = false
-function toggleBarVisible() {
-  if (!mainWindow || mainWindow.isDestroyed()) return getOverlayPrefs()
-  barHidden = !barHidden
-  if (barHidden) mainWindow.hide(); else mainWindow.showInactive()
-  return getOverlayPrefs()
-}
 
 // Click-through: the bar window ignores the mouse (clicks reach the game) except
 // where the renderer says an interactive control is under the cursor.
@@ -435,6 +427,16 @@ ipcMain.on('open-info-window',   () => createInfoWindow())
 ipcMain.on('toggle-info-window', () => {
   if (infoWindow && !infoWindow.isDestroyed()) infoWindow.close()
   else createInfoWindow()
+})
+ipcMain.on('info-fit-height', (event, h) => {
+  if (!infoWindow || infoWindow.isDestroyed() || event.sender !== infoWindow.webContents) return
+  if (!Number.isFinite(h)) return
+  let wa
+  try { wa = screen.getDisplayMatching(infoWindow.getBounds()).workArea } catch { wa = screen.getPrimaryDisplay().workArea }
+  const nh = Math.max(400, Math.min(Math.ceil(h), wa.height - 40))
+  const b = infoWindow.getBounds()
+  if (Math.abs(b.height - nh) < 2) return
+  infoWindow.setBounds({ x: b.x, y: wa.y + Math.floor((wa.height - nh) / 2), width: b.width, height: nh })
 })
 ipcMain.on('close-info-window', () => { if (infoWindow && !infoWindow.isDestroyed()) infoWindow.close() })
 
@@ -2380,9 +2382,6 @@ app.whenReady().then(() => {
   uIOhook.on('keydown', (e) => {
     if (e.ctrlKey && e.shiftKey && e.keycode === UiohookKey.C) {
       setImmediate(() => toggleControlPanel())
-    }
-    if (e.ctrlKey && e.shiftKey && e.keycode === UiohookKey.H) {
-      setImmediate(() => toggleBarVisible())
     }
     if (e.keycode === UiohookKey.F10) {
       console.log('F10 pressed (uiohook) — toggling scout window')

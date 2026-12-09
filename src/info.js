@@ -108,3 +108,14 @@ $('toggle-quiet')?.addEventListener('click', async () => {
   const prefs = await window.infoWindow.toggleQuietClimb()
   applyPrefs(prefs)
 })
+
+// Fit the window to its content so Settings is a single page without a scrollbar
+function fitToContent() {
+  const header = document.getElementById('header')
+  const content = document.getElementById('content')
+  if (!header || !content) return
+  const h = header.offsetHeight + content.scrollHeight + 6   // + top/bottom borders
+  window.infoWindow?.fitHeight?.(h)
+}
+window.addEventListener('load', () => { fitToContent(); setTimeout(fitToContent, 300) })
+document.fonts?.ready?.then(fitToContent)

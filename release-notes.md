@@ -2,6 +2,7 @@
 
 - **Grip works while League has focus**: The grip and bar buttons are now clickable during a game without alt-tabbing to the app first.
 - **Menu tucks away in game**: Once a game starts, the buttons on the right (Settings, Dashboard, opacity, minimize, quit) fold away behind a slim tab, which gives the coaching text more room. Click the tab to bring the menu back.
+- **Settings on one page**: The Settings window sizes itself to fit, so there is no scrollbar. The Ctrl+Shift+H hide hotkey was removed, since global hotkeys don't reach League while it has focus. Use the grip to collapse the bar instead.
 - **Quieter top accent**: The gold line on top of the bar is dimmer and no longer glows.
 - **API keys encrypted**: Your Claude, Gemini and Riot keys are now encrypted on your PC with Windows account protection. Existing keys are converted automatically the first time you open the app.
 - **Gemini key sent in a header**: The Gemini key is no longer placed in the request URL.

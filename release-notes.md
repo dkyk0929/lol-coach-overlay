@@ -1,4 +1,4 @@
-## Rift SensAI v3.2.1 - New Menu, Click-Through Fix & Security Hardening
+## Rift SensAI v3.3 - New Menu, Click-Through Fix & Security Hardening
 
 - **Grip works while League has focus**: The grip and bar buttons are now clickable during a game without alt-tabbing to the app first.
 - **Redesigned right-side menu**: A big gold TRENDS tile opens your habit trends directly. DASHBOARD and SETTINGS sit beside it, with AI and mute below. Coffee, minimize and quit are in a thin column on the edge.

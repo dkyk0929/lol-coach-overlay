@@ -459,6 +459,8 @@ backBtn.addEventListener('click', () => {
 })
 
 // ── Waiting-screen Session & Tilt Guardrail ──────────────────────────────────
+function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) }
+
 function renderSessionGuard(guard) {
   const pill = $('session-pill')
   if (guard?.activeDrill) currentActiveDrill = guard.activeDrill
@@ -473,11 +475,11 @@ function renderSessionGuard(guard) {
     const subLine = guard.tip
       ? guard.tip
       : (guard.activeDrill?.title ? `🎯 Drill: ${guard.activeDrill.title}` : '')
-    pill.innerHTML = `<span class="sess-main">${icon}${guard.label}</span>` +
-      (subLine ? `<span class="sess-tip">${subLine}</span>` : '')
+    pill.innerHTML = `<span class="sess-main">${icon}${esc(guard.label)}</span>` +
+      (subLine ? `<span class="sess-tip">${esc(subLine)}</span>` : '')
   } else if (guard.activeDrill?.title) {
     pill.className = ''
-    pill.innerHTML = `<span class="sess-main">🎯 NEXT DRILL</span><span class="sess-tip">${guard.activeDrill.title}</span>`
+    pill.innerHTML = `<span class="sess-main">🎯 NEXT DRILL</span><span class="sess-tip">${esc(guard.activeDrill.title)}</span>`
   }
 }
 

@@ -31,9 +31,10 @@ const body = JSON.stringify({
 
 const req = https.request({
   hostname: 'generativelanguage.googleapis.com',
-  path: `/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${geminiApiKey}`,
+  path: `/v1beta/models/gemini-3.5-flash-lite:generateContent`,
   method: 'POST',
   headers: {
+    'x-goog-api-key': geminiApiKey,
     'content-type': 'application/json',
     'content-length': Buffer.byteLength(body),
   },

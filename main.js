@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen, globalShortcut, shell, Tray, Menu, nativeImage, net, dialog } = require('electron')
+const { app, BrowserWindow, ipcMain, screen, globalShortcut, shell, Tray, Menu, nativeImage, net, dialog, safeStorage } = require('electron')
 const { uIOhook, UiohookKey } = require('uiohook-napi')
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
@@ -601,13 +601,52 @@ const LOCKFILE_PATHS = [
 ]
 
 const configPath = path.join(app.getPath('userData'), 'config.json')
+
+// Hardening: app windows never open new windows or navigate away from their local pages
+app.on('web-contents-created', (_, wc) => {
+  wc.setWindowOpenHandler(() => ({ action: 'deny' }))
+  wc.on('will-navigate', (e) => e.preventDefault())
+})
 const itemCachePath = path.join(app.getPath('userData'), 'item-recipes-cache.json')
 
 let inMemoryConfig = null
+// API keys are encrypted at rest with the OS keychain (Windows DPAPI) via Electron safeStorage.
+const SECRET_KEYS = ['apiKey', 'geminiApiKey', 'riotApiKey']
+const ENC_PREFIX = 'enc:'
+
+function decryptSecrets(cfg) {
+  const out = { ...cfg }
+  for (const k of SECRET_KEYS) {
+    const v = out[k]
+    if (typeof v === 'string' && v.startsWith(ENC_PREFIX)) {
+      try { out[k] = safeStorage.decryptString(Buffer.from(v.slice(ENC_PREFIX.length), 'base64')) }
+      catch { delete out[k] }
+    }
+  }
+  return out
+}
+
+function encryptSecrets(cfg) {
+  if (!safeStorage.isEncryptionAvailable()) return cfg
+  const out = { ...cfg }
+  for (const k of SECRET_KEYS) {
+    const v = out[k]
+    if (typeof v === 'string' && v && !v.startsWith(ENC_PREFIX)) {
+      try { out[k] = ENC_PREFIX + safeStorage.encryptString(v).toString('base64') } catch {}
+    }
+  }
+  return out
+}
+
 function loadConfig() {
   try {
     const raw = fs.readFileSync(configPath, 'utf8')
-    inMemoryConfig = JSON.parse(raw)
+    const parsed = JSON.parse(raw)
+    inMemoryConfig = decryptSecrets(parsed)
+    // One-time migration: re-save if any secret is still stored in plaintext
+    if (safeStorage.isEncryptionAvailable() && SECRET_KEYS.some(k => typeof parsed[k] === 'string' && parsed[k] && !parsed[k].startsWith(ENC_PREFIX))) {
+      try { fs.writeFileSync(configPath, JSON.stringify(encryptSecrets(inMemoryConfig), null, 2)) } catch {}
+    }
     return inMemoryConfig
   } catch {
     return inMemoryConfig || {}
@@ -617,12 +656,13 @@ function loadConfig() {
 function saveConfig(patch) {
   const cfg = { ...loadConfig(), ...patch }
   inMemoryConfig = cfg
+  const toWrite = JSON.stringify(encryptSecrets(cfg), null, 2)
   try {
     const tmpPath = `${configPath}.tmp`
-    fs.writeFileSync(tmpPath, JSON.stringify(cfg, null, 2))
+    fs.writeFileSync(tmpPath, toWrite)
     fs.renameSync(tmpPath, configPath)
   } catch {
-    try { fs.writeFileSync(configPath, JSON.stringify(cfg, null, 2)) } catch {}
+    try { fs.writeFileSync(configPath, toWrite) } catch {}
   }
 }
 
@@ -801,10 +841,11 @@ function callGemini({ systemText, userText, maxTokens }) {
     
     const req = https.request({
       hostname: 'generativelanguage.googleapis.com',
-      path: `/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${geminiApiKey}`,
+      path: `/v1beta/models/gemini-3.5-flash-lite:generateContent`,
       method: 'POST',
       timeout: 15000,
       headers: {
+        'x-goog-api-key': geminiApiKey,
         'content-type': 'application/json',
         'content-length': Buffer.byteLength(body),
       },
@@ -860,10 +901,11 @@ function callGeminiWithSearch({ systemText, userText, maxTokens }) {
 
     const req = https.request({
       hostname: 'generativelanguage.googleapis.com',
-      path: `/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${geminiApiKey}`,
+      path: `/v1beta/models/gemini-3.5-flash-lite:generateContent`,
       method: 'POST',
       timeout: 25000,
       headers: {
+        'x-goog-api-key': geminiApiKey,
         'content-type': 'application/json',
         'content-length': Buffer.byteLength(body),
       },

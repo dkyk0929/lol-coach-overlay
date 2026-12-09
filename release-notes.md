@@ -1,6 +1,7 @@
 ## Rift SensAI v3.2.1 - Click-Through Fix & Security Hardening
 
 - **Grip works while League has focus**: The grip and bar buttons are now clickable during a game without alt-tabbing to the app first.
+- **Menu tucks away in game**: Once a game starts, the buttons on the right (Settings, Dashboard, opacity, minimize, quit) fold away behind a slim tab, which gives the coaching text more room. Click the tab to bring the menu back.
 - **Quieter top accent**: The gold line on top of the bar is dimmer and no longer glows.
 - **API keys encrypted**: Your Claude, Gemini and Riot keys are now encrypted on your PC with Windows account protection. Existing keys are converted automatically the first time you open the app.
 - **Gemini key sent in a header**: The Gemini key is no longer placed in the request URL.

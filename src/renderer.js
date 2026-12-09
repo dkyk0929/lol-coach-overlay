@@ -284,7 +284,7 @@ window.lolCoach.onOverlayPrefs?.(applyBarPrefs)
 window.lolCoach.getOverlayState?.().then(applyBarPrefs).catch(() => {})
 
 // ── Click-through: clicks pass to the game except over bar controls ──────────
-const INTERACTIVE_SEL = 'button, input, #opacity-panel, #drag-grip'
+const INTERACTIVE_SEL = 'button, input, #opacity-panel, #drag-grip, #ctrl-tab'
 let barIgnoring = null
 function setBarIgnoring(v) {
   if (barIgnoring === v) return
@@ -303,6 +303,23 @@ window.lolCoach.onBarCursor?.((pt) => {
   const el = document.elementFromPoint(pt.x, pt.y)
   setBarIgnoring(!el?.closest?.(INTERACTIVE_SEL))
 })
+
+// Menu tab: the right-side buttons tuck away while a game is running; the tab brings them back
+const ctrlTab = $('ctrl-tab')
+function setControlsHidden(on) {
+  document.body.classList.toggle('controls-hidden', !!on)
+  ctrlTab.textContent = on ? '‹' : '›'
+  ctrlTab.title = on ? 'Show menu (Settings, Dashboard, opacity, quit)' : 'Hide menu'
+}
+ctrlTab.addEventListener('click', () => setControlsHidden(!document.body.classList.contains('controls-hidden')))
+let wasInGame = false
+new MutationObserver(() => {
+  const inGame = !gameScreen.classList.contains('hidden')
+  if (inGame === wasInGame) return
+  wasInGame = inGame
+  document.body.classList.toggle('ingame', inGame)
+  setControlsHidden(inGame)   // hide on game start, show again in the lobby
+}).observe(gameScreen, { attributes: true, attributeFilter: ['class'] })
 
 // Collapse: global hotkeys don't reach League in game, so the grip itself (always clickable) toggles a tiny bar
 function setCollapsed(on) {

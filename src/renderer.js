@@ -278,7 +278,8 @@ function applyBarPrefs(p) {
   b.classList.toggle('clickthrough', overlayPrefs.clickThrough)
   for (const k of ['jg', 'cs', 'drake', 'coach']) b.classList.toggle('hide-' + k, overlayPrefs.barParts[k] === false)
   // Click-through off → normal window; on → start ignoring the mouse until a control is hovered
-  window.lolCoach.setBarMouse?.(overlayPrefs.clickThrough)
+  barIgnoring = null                      // force a resync with the window
+  setBarIgnoring(!!overlayPrefs.clickThrough)
 }
 window.lolCoach.onOverlayPrefs?.(applyBarPrefs)
 window.lolCoach.getOverlayState?.().then(applyBarPrefs).catch(() => {})
@@ -298,7 +299,8 @@ document.addEventListener('mousemove', (e) => {
 document.addEventListener('mouseleave', () => { if (overlayPrefs.clickThrough && !dragging) setBarIgnoring(true) })
 // Cursor position polled by the main process (works even while the game has focus)
 window.lolCoach.onBarCursor?.((pt) => {
-  if (!overlayPrefs.clickThrough || dragging) return
+  if (!overlayPrefs.clickThrough) return
+  if (dragging) { if (Date.now() - lastDragMove > 1200) forceEndDrag(); else return }
   if (!pt) return setBarIgnoring(true)
   const el = document.elementFromPoint(pt.x, pt.y)
   setBarIgnoring(!el?.closest?.(INTERACTIVE_SEL))
@@ -331,25 +333,39 @@ setCollapsed(localStorage.getItem('barCollapsed') === '1')
 
 // Manual drag via the grip (OS drag regions don't work while click-through)
 let dragging = false
+let dragEndFn = null
+let lastDragMove = 0
+function forceEndDrag() { if (dragEndFn) dragEndFn(false) }
 $('drag-grip').addEventListener('mousedown', (e) => {
   if (e.button !== 0) return
+  forceEndDrag()
   dragging = true
+  lastDragMove = Date.now()
   const sx = e.screenX, sy = e.screenY
   window.lolCoach.barDragStart()
   let moved = false
   const move = (ev) => {
+    if (ev.buttons === 0) return end(true)   // button released outside the window: finish the drag
+    lastDragMove = Date.now()
     if (Math.abs(ev.screenX - sx) + Math.abs(ev.screenY - sy) > 4) moved = true
     if (moved) window.lolCoach.barDragMove(ev.screenX - sx, ev.screenY - sy)
   }
-  const up = () => {
+  const up = () => end(true)
+  function end(clean) {
+    if (!dragging) return
     dragging = false
+    dragEndFn = null
     window.lolCoach.barDragEnd()
-    if (!moved) setCollapsed(!document.body.classList.contains('collapsed')) // a click (no drag) collapses/expands
     document.removeEventListener('mousemove', move)
     document.removeEventListener('mouseup', up)
+    window.removeEventListener('blur', up)
+    if (clean && !moved) setCollapsed(!document.body.classList.contains('collapsed')) // a click (no drag) collapses/expands
+    barIgnoring = null                         // re-evaluate what is under the cursor
   }
+  dragEndFn = end
   document.addEventListener('mousemove', move)
   document.addEventListener('mouseup', up)
+  window.addEventListener('blur', up)
 })
 
 $('btn-tts').addEventListener('click', () => setTTSMuted(!ttsMuted))

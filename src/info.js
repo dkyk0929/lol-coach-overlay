@@ -1,0 +1,110 @@
+const $ = (id) => document.getElementById(id)
+
+// Close window
+$('close-btn').addEventListener('click', () => {
+  window.infoWindow.close()
+})
+
+// Links
+$('btn-yt').addEventListener('click', () => {
+  window.infoWindow.openUrl('https://www.youtube.com/@DK_hobby')
+})
+
+$('btn-gh').addEventListener('click', () => {
+  window.infoWindow.openUrl('https://github.com/dkyk0929/lol-coach-overlay')
+})
+
+// Load version
+window.infoWindow.getVersion().then((v) => {
+  $('version-text').textContent = `v${v}`
+}).catch(() => {
+  $('version-text').textContent = 'v3.2.1'
+})
+
+// Climb mode toggles
+function applyPrefs(prefs) {
+  if (!prefs) return
+  const chimeBtn = $('toggle-chime')
+  const quietBtn = $('toggle-quiet')
+  if (chimeBtn) {
+    chimeBtn.textContent = prefs.minimapChime ? 'ON' : 'OFF'
+    chimeBtn.classList.toggle('active', !!prefs.minimapChime)
+  }
+  if (quietBtn) {
+    quietBtn.textContent = prefs.quietClimbMode ? 'ON' : 'OFF'
+    quietBtn.classList.toggle('active', !!prefs.quietClimbMode)
+  }
+}
+
+const setToggle = (id, on) => {
+  const el = $(id); if (!el) return
+  el.textContent = on ? 'ON' : 'OFF'
+  el.classList.toggle('active', !!on)
+}
+const applyPrefsBase = applyPrefs
+applyPrefs = function (prefs) {
+  applyPrefsBase(prefs)
+  if (!prefs) return
+  setToggle('toggle-clickthrough', prefs.clickThrough !== false)
+  for (const n of ['full', 'minimal', 'voice']) $('preset-' + n)?.classList.toggle('active', prefs.barPreset === n)
+  if (prefs.voice) syncVoiceUI(prefs.voice)
+  for (const k of ['jg', 'cs', 'drake', 'coach']) setToggle('part-' + k, prefs.barParts?.[k] !== false)
+}
+// ── Presets + voice ──
+for (const n of ['full', 'minimal', 'voice']) {
+  $('preset-' + n)?.addEventListener('click', async () => applyPrefs(await window.infoWindow.setBarPreset(n)))
+}
+let curVoice = { name: '', rate: 1.06, volume: 0.95 }
+function fillVoices() {
+  const sel = $('voice-select'); if (!sel) return
+  const voices = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith('en'))
+  sel.innerHTML = '<option value="">Auto (default English)</option>' +
+    voices.map(v => `<option value="${v.name.replace(/"/g, '&quot;')}">${v.name}</option>`).join('')
+  sel.value = curVoice.name
+}
+function syncVoiceUI(v) {
+  curVoice = { ...curVoice, ...v }
+  if ($('voice-select')) $('voice-select').value = curVoice.name
+  if ($('voice-rate')) $('voice-rate').value = curVoice.rate
+  if ($('voice-vol')) $('voice-vol').value = curVoice.volume
+  if ($('voice-rate-v')) $('voice-rate-v').textContent = curVoice.rate.toFixed(2) + 'x'
+  if ($('voice-vol-v')) $('voice-vol-v').textContent = Math.round(curVoice.volume * 100) + '%'
+}
+speechSynthesis.onvoiceschanged = fillVoices
+fillVoices()
+const saveVoice = () => window.infoWindow.setVoicePrefs(curVoice)
+$('voice-select')?.addEventListener('change', (e) => { curVoice.name = e.target.value; saveVoice() })
+$('voice-rate')?.addEventListener('input', (e) => { syncVoiceUI({ rate: parseFloat(e.target.value) }) })
+$('voice-rate')?.addEventListener('change', saveVoice)
+$('voice-vol')?.addEventListener('input', (e) => { syncVoiceUI({ volume: parseFloat(e.target.value) }) })
+$('voice-vol')?.addEventListener('change', saveVoice)
+$('voice-test')?.addEventListener('click', () => {
+  speechSynthesis.cancel()
+  const u = new SpeechSynthesisUtterance('Enemy jungler last seen top side. Dragon spawns in 30 seconds.')
+  const v = speechSynthesis.getVoices().find(x => x.name === curVoice.name)
+  if (v) u.voice = v
+  u.rate = curVoice.rate; u.volume = curVoice.volume
+  speechSynthesis.speak(u)
+})
+
+$('toggle-clickthrough')?.addEventListener('click', async () => applyPrefs(await window.infoWindow.toggleClickThrough()))
+for (const k of ['jg', 'cs', 'drake', 'coach']) {
+  $('part-' + k)?.addEventListener('click', async () => applyPrefs(await window.infoWindow.toggleBarPart(k)))
+}
+
+window.infoWindow.getOverlayState?.().then(applyPrefs).catch(() => {})
+window.infoWindow.onOverlayPrefs?.(applyPrefs)
+
+$('test-chime')?.addEventListener('click', () => {
+  window.infoWindow.testMinimapChime?.()
+})
+
+$('toggle-chime')?.addEventListener('click', async () => {
+  const prefs = await window.infoWindow.toggleMinimapChime()
+  applyPrefs(prefs)
+})
+
+$('toggle-quiet')?.addEventListener('click', async () => {
+  const prefs = await window.infoWindow.toggleQuietClimb()
+  applyPrefs(prefs)
+})

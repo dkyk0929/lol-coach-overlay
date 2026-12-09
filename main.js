@@ -404,12 +404,14 @@ function createInfoWindow() {
   if (infoWindow && !infoWindow.isDestroyed()) {
     infoWindow.focus(); return
   }
-  const { width: sw, height: sh } = screen.getPrimaryDisplay().workAreaSize
-  const w = 430, h = Math.min(780, sh - 40)
+  // Open on the monitor the bar is on (not always the primary one), centered in its work area
+  let wa
+  try { wa = screen.getDisplayMatching(mainWindow.getBounds()).workArea } catch { wa = screen.getPrimaryDisplay().workArea }
+  const w = 430, h = Math.min(780, wa.height - 40)
   infoWindow = new BrowserWindow({
     width: w, height: h,
-    x: Math.floor((sw - w) / 2),
-    y: Math.floor((sh - h) / 2),
+    x: wa.x + Math.floor((wa.width - w) / 2),
+    y: wa.y + Math.floor((wa.height - h) / 2),
     transparent: true,
     backgroundColor: '#00000000',
     frame: false,

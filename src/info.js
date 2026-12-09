@@ -46,6 +46,7 @@ applyPrefs = function (prefs) {
   applyPrefsBase(prefs)
   if (!prefs) return
   setToggle('toggle-clickthrough', prefs.clickThrough !== false)
+  setToggle('toggle-autohide', prefs.autoHideMenu !== false)
   for (const n of ['full', 'minimal', 'voice']) $('preset-' + n)?.classList.toggle('active', prefs.barPreset === n)
   if (prefs.voice) syncVoiceUI(prefs.voice)
   if (Number.isFinite(prefs.barOpacity) && !opacityDragging) syncOpacityUI(prefs.barOpacity)
@@ -105,6 +106,7 @@ $('bar-opacity')?.addEventListener('change', async (e) => {
   applyPrefs(await window.infoWindow.setBarOpacity(parseInt(e.target.value)))
 })
 
+$('toggle-autohide')?.addEventListener('click', async () => applyPrefs(await window.infoWindow.toggleAutoHideMenu()))
 $('toggle-clickthrough')?.addEventListener('click', async () => applyPrefs(await window.infoWindow.toggleClickThrough()))
 for (const k of ['jg', 'cs', 'drake', 'coach']) {
   $('part-' + k)?.addEventListener('click', async () => applyPrefs(await window.infoWindow.toggleBarPart(k)))

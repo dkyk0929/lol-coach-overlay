@@ -202,6 +202,7 @@ function getOverlayPrefs() {
     ttsMuted,
     minimapChime: cfg.minimapChime !== false,
     quietClimbMode: !!cfg.quietClimbMode,
+    autoHideMenu: cfg.autoHideMenu !== false,
     clickThrough: cfg.clickThrough !== false,
     barParts: getBarParts(cfg),
     voice: getVoicePrefs(cfg),
@@ -265,6 +266,12 @@ ipcMain.on('test-minimap-chime', () => {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('test-minimap-chime')
   }
+})
+
+ipcMain.handle('toggle-auto-hide-menu', () => {
+  const cfg = loadConfig()
+  saveConfig({ autoHideMenu: !(cfg.autoHideMenu !== false) })
+  return broadcastOverlayPrefs()
 })
 
 ipcMain.handle('toggle-quiet-climb', () => {

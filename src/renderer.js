@@ -248,7 +248,7 @@ function setTTSMuted(muted, notify = true) {
 }
 
 // Control panel can toggle TTS and climb-mode preferences remotely
-let overlayPrefs = { minimapChime: true, quietClimbMode: false, clickThrough: true, barParts: { jg: true, cs: true, drake: true, coach: true } }
+let overlayPrefs = { minimapChime: true, quietClimbMode: false, clickThrough: true, autoHideMenu: true, barParts: { jg: true, cs: true, drake: true, coach: true } }
 let currentActiveDrill = null
 
 window.lolCoach.onSetTtsMuted((muted) => setTTSMuted(muted, false))
@@ -258,6 +258,7 @@ function applyBarPrefs(p) {
   overlayPrefs.minimapChime = !!p.minimapChime
   overlayPrefs.quietClimbMode = !!p.quietClimbMode
   overlayPrefs.clickThrough = p.clickThrough !== false
+  overlayPrefs.autoHideMenu = p.autoHideMenu !== false
   if (p.voice) { voicePrefs = { ...voicePrefs, ...p.voice }; repickVoice() }
   if (Number.isFinite(p.barOpacity)) applyOpacity(p.barOpacity)
   else window.lolCoach.setBarOpacity?.(opacityValue)
@@ -303,7 +304,20 @@ function setMenuCollapsed(on) {
   ctrlTab.title = on ? 'Show menu (Trends, Dashboard, Settings…)' : 'Hide menu'
 }
 setMenuCollapsed(localStorage.getItem('menuCollapsed') === '1')
-ctrlTab.addEventListener('click', () => setMenuCollapsed(!document.body.classList.contains('menu-collapsed')))
+ctrlTab.addEventListener('click', () => { menuAutoHidden = false; setMenuCollapsed(!document.body.classList.contains('menu-collapsed')) })
+
+// Auto-hide: fold the menu at game start; reopen after the game only if auto-hide was what closed it
+let menuAutoHidden = false
+function autoHideMenuForGame() {
+  if (!overlayPrefs.autoHideMenu || document.body.classList.contains('menu-collapsed')) return
+  menuAutoHidden = true
+  setMenuCollapsed(true)
+}
+function restoreMenuAfterGame() {
+  if (!menuAutoHidden) return
+  menuAutoHidden = false
+  setMenuCollapsed(false)
+}
 
 // Collapse: global hotkeys don't reach League in game, so the grip itself (always clickable) toggles a tiny bar
 function setCollapsed(on) {
@@ -463,6 +477,7 @@ $('btn-close').addEventListener('click',    () => window.lolCoach.closeWindow())
 // ── Back button ───────────────────────────────────────────────────────────────
 const backBtn = $('back-btn')
 backBtn.addEventListener('click', () => {
+  restoreMenuAfterGame()
   gameScreen.classList.add('hidden')
   waitingScreen.classList.remove('hidden')
   backBtn.classList.add('hidden')
@@ -544,6 +559,7 @@ window.lolCoach.onGameData((data) => {
     state.activeName = activePlayer?.summonerName || activePlayer?.riotId || activePlayer?.riotIdGameName || ''
     waitingScreen.classList.add('hidden')
     gameScreen.classList.remove('hidden')
+    autoHideMenuForGame()
     appEl.classList.add('dimmed')
   }
 
@@ -577,6 +593,7 @@ window.lolCoach.onGameData((data) => {
   // real SR/ARAM game can't get falsely locked out by incomplete first-tick data.
   if (!state.unsupportedMode && !state.isARAM && gameData.gameMode && gameData.gameMode !== 'CLASSIC' && !isSwiftplay && !(isRiftMap && /^(CLASSIC|SWIFTPLAY)$/i.test(gameData.gameMode))) {
     state.unsupportedMode = true
+    restoreMenuAfterGame()
     console.log('Unsupported game mode detected, disabling tracking:', gameData.gameMode, gameData.mapName, gameData.mapNumber)
     gameScreen.classList.add('hidden')
     waitingScreen.classList.remove('hidden')
@@ -764,6 +781,7 @@ window.lolCoach.onFinalEvents((data) => {
 
 // ── Feature 5: Post-game recap ───────────────────────────────────────────────
 function showPostGameRecap() {
+  restoreMenuAfterGame()
   state.running = false  // prevent re-trigger on repeated game-not-running events
   broadcastDashboard()
 

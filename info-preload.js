@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('infoWindow', {
   previewBarOpacity:  (v) => ipcRenderer.send('preview-bar-opacity', v),
   fitHeight:          (h) => ipcRenderer.send('info-fit-height', h),
   toggleClickThrough: () => ipcRenderer.invoke('toggle-click-through'),
+  toggleAutoHideMenu: () => ipcRenderer.invoke('toggle-auto-hide-menu'),
   toggleBarPart:      (part) => ipcRenderer.invoke('toggle-bar-part', part),
   onOverlayPrefs:     (cb) => ipcRenderer.on('overlay-prefs', (_, p) => cb(p)),
 })

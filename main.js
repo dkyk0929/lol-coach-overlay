@@ -78,7 +78,7 @@ function saveBattleLogEntry(entry) {
   pushBattleLogData()
 }
 
-function createBattleLogWindow() {
+function createBattleLogWindow(tab) {
   if (battleLogWindow && !battleLogWindow.isDestroyed()) {
     battleLogWindow.focus(); return
   }
@@ -108,6 +108,7 @@ function createBattleLogWindow() {
   battleLogWindow.on('closed', () => { battleLogWindow = null })
   battleLogWindow.webContents.once('did-finish-load', () => {
     pushBattleLogData()
+    if (tab === 'trends' || tab === 'matches') battleLogWindow.webContents.send('log-tab', tab)
   })
 }
 
@@ -205,6 +206,7 @@ function getOverlayPrefs() {
     barParts: getBarParts(cfg),
     voice: getVoicePrefs(cfg),
     barPreset: cfg.barPreset || 'full',
+    barOpacity: Number.isFinite(cfg.barOpacity) ? cfg.barOpacity : null,
   }
 }
 
@@ -289,6 +291,18 @@ ipcMain.handle('set-bar-preset', (_, name) => {
   if (!BAR_PRESETS[name]) return getOverlayPrefs()
   saveConfig({ barParts: { ...BAR_PRESETS[name] }, barPreset: name })
   return broadcastOverlayPrefs()
+})
+
+const clampOpacity = (v) => Math.min(100, Math.max(20, Math.round(Number(v))))
+ipcMain.handle('set-bar-opacity', (_, v) => {
+  if (!Number.isFinite(Number(v))) return getOverlayPrefs()
+  saveConfig({ barOpacity: clampOpacity(v) })
+  return broadcastOverlayPrefs()
+})
+// Live preview while the Settings slider is dragged (saved on release via set-bar-opacity)
+ipcMain.on('preview-bar-opacity', (_, v) => {
+  if (!Number.isFinite(Number(v)) || !mainWindow || mainWindow.isDestroyed()) return
+  mainWindow.webContents.send('preview-bar-opacity', clampOpacity(v))
 })
 
 ipcMain.handle('set-voice-prefs', (_, v) => {
@@ -2004,9 +2018,9 @@ ipcMain.on('close-window',    () => app.quit())
 ipcMain.on('minimize-window', () => mainWindow?.minimize())
 
 ipcMain.on('open-battle-log',   () => createBattleLogWindow())
-ipcMain.on('toggle-battle-log', () => {
+ipcMain.on('toggle-battle-log', (_, tab) => {
   if (battleLogWindow && !battleLogWindow.isDestroyed()) battleLogWindow.close()
-  else createBattleLogWindow()
+  else createBattleLogWindow(tab)
 })
 ipcMain.on('close-battle-log', () => { if (battleLogWindow && !battleLogWindow.isDestroyed()) battleLogWindow.close() })
 ipcMain.on('save-battle-log',  (_, entry) => saveBattleLogEntry(entry))

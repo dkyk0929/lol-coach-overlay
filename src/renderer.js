@@ -6,32 +6,18 @@ const focusText     = $('focus-text')
 const appEl         = $('app')
 
 // ── Opacity system ───────────────────────────────────────────────────────────
-// v3.2: new key + default 100% (the old 85% default plus auto-dim made the bar nearly invisible over the game)
+// Set from Settings → Bar options (saved in config). localStorage is only the first-run
+// fallback so existing users keep the value they picked on the old bar slider.
 let opacityValue = parseInt(localStorage.getItem('opacityValue2') ?? '100')
 
 function applyOpacity(val) {
-  if (val !== undefined) opacityValue = val
+  if (Number.isFinite(val)) opacityValue = Math.min(100, Math.max(20, Math.round(val)))
   const active = opacityValue / 100
-  const dimmed = active // no auto-dim: the slider is the single opacity control
   document.documentElement.style.setProperty('--active-opacity', active)
-  document.documentElement.style.setProperty('--dimmed-opacity', dimmed)
-  const btn = $('btn-opacity')
-  if (btn) btn.textContent = `${opacityValue}%`
-  const valEl = $('opacity-value')
-  if (valEl) valEl.textContent = `${opacityValue}%`
-  const slider = $('opacity-slider')
-  if (slider) slider.value = opacityValue
+  document.documentElement.style.setProperty('--dimmed-opacity', active) // no auto-dim
   localStorage.setItem('opacityValue2', opacityValue)
 }
-
-let opacityPanelOpen = false
-function toggleOpacityPanel() {
-  opacityPanelOpen = !opacityPanelOpen
-  const panel = $('opacity-panel')
-  const btn   = $('btn-opacity')
-  panel.classList.toggle('hidden', !opacityPanelOpen)
-  btn.classList.toggle('open', opacityPanelOpen)
-}
+window.lolCoach.onPreviewOpacity?.((v) => applyOpacity(v))   // live while dragging the Settings slider
 
 // ── TTS / Voice system ───────────────────────────────────────────────────────
 let ttsMuted = false
@@ -273,6 +259,8 @@ function applyBarPrefs(p) {
   overlayPrefs.quietClimbMode = !!p.quietClimbMode
   overlayPrefs.clickThrough = p.clickThrough !== false
   if (p.voice) { voicePrefs = { ...voicePrefs, ...p.voice }; repickVoice() }
+  if (Number.isFinite(p.barOpacity)) applyOpacity(p.barOpacity)
+  else window.lolCoach.setBarOpacity?.(opacityValue)
   overlayPrefs.barParts = { jg: true, cs: true, drake: true, coach: true, ...(p.barParts || {}) }
   const b = document.body
   b.classList.toggle('clickthrough', overlayPrefs.clickThrough)
@@ -285,7 +273,7 @@ window.lolCoach.onOverlayPrefs?.(applyBarPrefs)
 window.lolCoach.getOverlayState?.().then(applyBarPrefs).catch(() => {})
 
 // ── Click-through: clicks pass to the game except over bar controls ──────────
-const INTERACTIVE_SEL = 'button, input, #opacity-panel, #drag-grip, #ctrl-tab'
+const INTERACTIVE_SEL = 'button, input, #drag-grip, #ctrl-tab'
 let barIgnoring = null
 function setBarIgnoring(v) {
   if (barIgnoring === v) return
@@ -306,22 +294,16 @@ window.lolCoach.onBarCursor?.((pt) => {
   setBarIgnoring(!el?.closest?.(INTERACTIVE_SEL))
 })
 
-// Menu tab: the right-side buttons tuck away while a game is running; the tab brings them back
+// Menu edge tab: collapses / expands the right-side menu (remembered between sessions)
 const ctrlTab = $('ctrl-tab')
-function setControlsHidden(on) {
-  document.body.classList.toggle('controls-hidden', !!on)
+function setMenuCollapsed(on) {
+  document.body.classList.toggle('menu-collapsed', !!on)
+  localStorage.setItem('menuCollapsed', on ? '1' : '0')
   ctrlTab.textContent = on ? '‹' : '›'
-  ctrlTab.title = on ? 'Show menu (Settings, Dashboard, opacity, quit)' : 'Hide menu'
+  ctrlTab.title = on ? 'Show menu (Trends, Dashboard, Settings…)' : 'Hide menu'
 }
-ctrlTab.addEventListener('click', () => setControlsHidden(!document.body.classList.contains('controls-hidden')))
-let wasInGame = false
-new MutationObserver(() => {
-  const inGame = !gameScreen.classList.contains('hidden')
-  if (inGame === wasInGame) return
-  wasInGame = inGame
-  document.body.classList.toggle('ingame', inGame)
-  setControlsHidden(inGame)   // hide on game start, show again in the lobby
-}).observe(gameScreen, { attributes: true, attributeFilter: ['class'] })
+setMenuCollapsed(localStorage.getItem('menuCollapsed') === '1')
+ctrlTab.addEventListener('click', () => setMenuCollapsed(!document.body.classList.contains('menu-collapsed')))
 
 // Collapse: global hotkeys don't reach League in game, so the grip itself (always clickable) toggles a tiny bar
 function setCollapsed(on) {
@@ -463,9 +445,8 @@ document.addEventListener('mouseenter', () => appEl.classList.remove('dimmed'))
 document.addEventListener('mouseleave', () => { if (state.running) appEl.classList.add('dimmed') })
 
 // ── Icon grid buttons ─────────────────────────────────────────────────────────
-$('btn-log').addEventListener('click',     () => window.lolCoach.toggleBattleLog())
+$('btn-log').addEventListener('click',     () => window.lolCoach.toggleBattleLog('trends'))
 $('btn-coffee').addEventListener('click',  () => window.lolCoach.openUrl('https://buymeacoffee.com/bdannykimt'))
-$('btn-opacity').addEventListener('click', () => toggleOpacityPanel())
 const btnInfo = $('btn-info')
 if (localStorage.getItem('settingsSeen32') !== '1') btnInfo.classList.add('attention')
 btnInfo.addEventListener('click', () => {
@@ -474,15 +455,6 @@ btnInfo.addEventListener('click', () => {
   window.lolCoach.toggleInfoWindow()
 })
 $('btn-dashboard').addEventListener('click', () => window.lolCoach.toggleDashboard())
-
-// Opacity slider
-$('opacity-slider').addEventListener('input', (e) => applyOpacity(parseInt(e.target.value)))
-// Close opacity panel when clicking outside it
-document.addEventListener('click', (e) => {
-  if (opacityPanelOpen && !$('opacity-panel').contains(e.target) && e.target !== $('btn-opacity')) {
-    toggleOpacityPanel()
-  }
-})
 
 // ── Window controls ───────────────────────────────────────────────────────────
 $('btn-minimize').addEventListener('click', () => window.lolCoach.minimizeWindow())

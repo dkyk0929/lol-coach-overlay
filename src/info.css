@@ -3,7 +3,7 @@
   --gold-glow: rgba(243, 198, 111, 0.3);
   --teal: #00dec9;
   --teal-glow: rgba(0, 222, 201, 0.35);
-  --panel-bg: rgba(10, 15, 26, 0.82);
+  --panel-bg: rgba(10, 15, 26, 0.98);
   --border-color: rgba(243, 198, 111, 0.15);
   --border-hover: rgba(243, 198, 111, 0.35);
   --text-primary: #f0f3f8;
@@ -304,4 +304,8 @@ body {
   background: #0d1320; color: var(--text-primary); border: 1px solid var(--border-color);
   font-family: var(--font-mono); font-size: 10px;
 }
-#voice-rate, #voice-vol { flex: 1; accent-color: var(--teal); }
+#voice-rate, #voice-vol, #bar-opacity { flex: 1; min-width: 0; accent-color: var(--teal); }
+/* Slider rows line up: fixed label column, slider, fixed value column */
+.slider-row { gap: 10px; }
+.slider-row .mode-name { width: 58px; flex-shrink: 0; }
+.slider-row .mode-desc { width: 40px; flex-shrink: 0; text-align: right; }

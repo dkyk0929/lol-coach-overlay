@@ -61,227 +61,55 @@ body {
 
 .hidden { display: none !important; }
 
-/* ── Right panel ── */
-#right-panel {
-  position: absolute;
-  top: 0; right: 0; bottom: 0;
-  width: 76px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  z-index: 20;
-  -webkit-app-region: no-drag;
-  padding: 5px;
+/* ── Menu (right side) ──
+   [ TRENDS tile | DASHBOARD / SETTINGS / AI + mute | minimize, quit, coffee ] + edge tab
+   TRENDS is the primary action (gold tile), DASHBOARD secondary (teal), SETTINGS quiet. */
+#menu {
+  position: absolute; top: 0; bottom: 0; right: 16px;
+  display: flex; align-items: stretch; gap: 4px;
+  padding: 5px 6px;
   border-left: 1px solid var(--border-color);
+  z-index: 20; -webkit-app-region: no-drag;
 }
-
-/* ── Win controls — top ── */
-#win-controls {
-  display: flex;
-  gap: 4px;
-  width: 100%;
-}
-
-#win-controls button {
-  flex: 1;
-  background: none;
-  border: 1px solid var(--border-color);
-  color: var(--text-muted);
-  cursor: pointer;
-  font-size: 11px;
-  height: 17px;
-  border-radius: 2px;
-  font-family: var(--font-sans);
-  transition: all 0.15s;
+#menu button {
+  background: none; border: 1px solid var(--border-color); color: var(--text-muted);
+  border-radius: 3px; cursor: pointer; padding: 0;
   display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono); font-weight: 700; font-size: 8.5px; letter-spacing: 0.6px;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
 }
-#btn-minimize:hover { border-color: var(--border-hover); color: var(--gold); }
-#btn-close          { border-color: rgba(255,77,109,0.28); color: rgba(255,77,109,0.6); }
-#btn-close:hover    { border-color: var(--red); color: var(--red); background: rgba(255,77,109,0.08); }
+#menu button:hover { border-color: var(--border-hover); color: var(--text-primary); }
 
-/* ── Panel separator ── */
-.panel-sep {
-  width: calc(100% - 6px);
-  height: 1px;
-  background: var(--border-color);
-  flex-shrink: 0;
+#menu #btn-log.tile {
+  width: 54px; flex-direction: column; gap: 3px;
+  font-size: 9px; letter-spacing: 0.7px;
+  background: rgba(243, 198, 111, 0.12); border-color: rgba(243, 198, 111, 0.5); color: var(--gold);
 }
+#menu #btn-log .tile-icon { font-size: 18px; line-height: 1; }
+#menu #btn-log:hover { background: rgba(243, 198, 111, 0.22); border-color: var(--gold); box-shadow: 0 2px 8px var(--gold-glow); }
 
-/* ── Left action strip — icon row on top, Dashboard toggle below ── */
-#left-actions {
-  position: absolute;
-  top: 0; bottom: 0;
-  right: 76px;
-  width: 108px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 3px;
-  z-index: 20;
-  -webkit-app-region: no-drag;
-  padding: 4px 4px;
-  border-left: 1px solid var(--border-color);
-}
+#menu-col { width: 86px; display: flex; flex-direction: column; gap: 3px; }
+#menu-col > button { flex: 1; }
+#menu #btn-dashboard { background: rgba(0, 222, 201, 0.05); border-color: rgba(0, 222, 201, 0.28); color: var(--teal); }
+#menu #btn-dashboard:hover { background: rgba(0, 222, 201, 0.12); border-color: var(--teal); box-shadow: 0 2px 8px var(--teal-glow); }
+#menu #btn-info:hover { color: var(--gold); }
+#menu #btn-info.attention { animation: settingsPulse 2.4s ease-in-out infinite; }
+@keyframes settingsPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(243,198,111,0); border-color: var(--border-color); } 50% { box-shadow: 0 0 6px 1px rgba(243,198,111,0.45); border-color: rgba(243,198,111,0.7); } }
 
-#icon-row {
-  display: flex;
-  gap: 4px;
-}
+#menu-icons { flex: 1.1; display: flex; gap: 3px; }
+#menu-icons button { flex: 1; }
+#menu #btn-tts { font-size: 11px; }
+#menu #btn-ai.active { color: var(--teal); border-color: rgba(0,222,201,0.5); }
 
-#left-actions button {
-  background: none;
-  border: 1px solid var(--border-color);
-  color: var(--text-muted);
-  border-radius: 3px;
-  cursor: pointer;
-  font-size: 12px;
-  height: 18px;
-  display: flex; align-items: center; justify-content: center;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  font-family: var(--font-sans);
-}
-#icon-row button { flex: 1; }
-#left-actions button:hover {
-  border-color: var(--border-hover);
-  color: var(--text-primary);
-  transform: translateY(-1px);
-  box-shadow: 0 2px 8px var(--gold-glow);
-}
-#left-actions button:active {
-  transform: translateY(0);
-}
-
-#btn-ai.active  { color: var(--teal); border-color: rgba(0,222,201,0.5); }
-#btn-coffee     { font-size: 11px; }
-#btn-coffee:hover { border-color: var(--border-hover); color: var(--gold); }
-
-/* Settings — same subdued style as DASHBOARD but gold-tinted; a soft glow until opened once */
-#left-actions #btn-info {
-  width: 100%; height: 15px;
-  background: rgba(243, 198, 111, 0.06);
-  border: 1px solid rgba(243, 198, 111, 0.28);
-  color: var(--gold);
-  font-family: var(--font-mono); font-size: 8px; font-weight: 700; letter-spacing: 0.5px;
-}
-#left-actions #btn-info:hover { background: rgba(243, 198, 111, 0.14); border-color: var(--gold); box-shadow: 0 2px 8px var(--gold-glow); }
-#left-actions #btn-info.attention { animation: settingsPulse 2.4s ease-in-out infinite; }
-@keyframes settingsPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(243,198,111,0); border-color: rgba(243,198,111,0.28); } 50% { box-shadow: 0 0 6px 1px rgba(243,198,111,0.45); border-color: rgba(243,198,111,0.7); } }
-
-/* ── Dashboard button — second row, same width as the icon row above ──
-   Selector is "#left-actions #btn-dashboard" (two IDs) so it reliably beats
-   the generic "#left-actions button" rule above (ID+element specificity),
-   which was otherwise overriding this button back to the default gray style. */
-#left-actions #btn-dashboard {
-  width: 100%;
-  height: 15px;
-  background: rgba(0, 222, 201, 0.05);
-  border: 1px solid rgba(0, 222, 201, 0.25);
-  color: var(--teal);
-  font-family: var(--font-mono);
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-}
-#left-actions #btn-dashboard:hover {
-  background: rgba(0, 222, 201, 0.12);
-  border-color: var(--teal);
-  box-shadow: 0 2px 8px var(--teal-glow);
-}
-
-/* ── Util grid — mute + opacity ── */
-#util-grid {
-  display: flex;
-  gap: 4px;
-  width: 100%;
-}
-
-#util-grid button {
-  flex: 1;
-  background: none;
-  border: 1px solid var(--border-color);
-  color: var(--text-muted);
-  border-radius: 3px;
-  cursor: pointer;
-  font-size: 13px;
-  height: 22px;
-  display: flex; align-items: center; justify-content: center;
-  transition: all 0.15s;
-  font-family: var(--font-sans);
-}
-#util-grid button:hover { border-color: var(--border-hover); color: var(--text-primary); }
+#menu-win { width: 20px; display: flex; flex-direction: column; gap: 3px; }
+#menu-win button { flex: 1; font-family: var(--font-sans); font-size: 11px; }
+#menu #btn-close { border-color: rgba(255,77,109,0.28); color: rgba(255,77,109,0.65); font-size: 10px; }
+#menu #btn-close:hover { border-color: var(--red); color: var(--red); background: rgba(255,77,109,0.08); }
+#menu #btn-coffee { font-size: 9px; opacity: 0.7; }
+#menu #btn-coffee:hover { opacity: 1; color: var(--gold); }
 
 #btn-tts.muted  { color: var(--red); border-color: rgba(255,77,109,0.5); background: rgba(255,77,109,0.07); }
 
-/* Opacity button shows percentage */
-#btn-opacity {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.5px;
-  color: var(--text-primary);
-  border-color: var(--border-color);
-}
-#btn-opacity.open { border-color: var(--teal); color: var(--teal); }
-
-/* ── Opacity panel ── */
-#opacity-panel {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  background: rgba(10, 15, 26, 0.95);
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  padding: 8px 12px;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  -webkit-app-region: no-drag;
-  backdrop-filter: blur(12px);
-  min-width: 200px;
-}
-#opacity-panel.hidden { display: none !important; }
-
-.opacity-label {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 2px;
-  color: var(--gold);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-#opacity-slider {
-  flex: 1;
-  -webkit-appearance: none;
-  height: 3px;
-  background: var(--border-color);
-  border-radius: 2px;
-  outline: none;
-  cursor: pointer;
-}
-#opacity-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 13px; height: 13px;
-  border-radius: 50%;
-  background: var(--gold);
-  cursor: pointer;
-  border: none;
-  box-shadow: 0 0 6px var(--gold-glow);
-}
-#opacity-slider::-webkit-slider-track {
-  background: var(--border-color);
-  border-radius: 2px;
-}
-
-#opacity-value {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--text-primary);
-  min-width: 32px;
-  text-align: right;
-  flex-shrink: 0;
-}
 
 /* ── Waiting screen ── */
 #waiting-screen {
@@ -486,21 +314,18 @@ body.hide-coach #coaching-zone, body.hide-coach #div-drake { display: none; }
 body.hide-coach #app { width: max-content; min-width: 300px; }
 
 
-/* ── v3.2.1: menu tab — the right-side buttons tuck away once a game starts ── */
+/* ── Menu edge tab — collapses the right-side menu (mirror of the left grip) ── */
 #ctrl-tab {
-  position: absolute; top: 0; bottom: 0; right: 184px; width: 14px;
-  z-index: 25; display: none; align-items: center; justify-content: center;
+  position: absolute; top: 0; bottom: 0; right: 0; width: 16px;
+  z-index: 25; display: flex; align-items: center; justify-content: center;
   cursor: pointer; -webkit-app-region: no-drag; user-select: none;
-  background: linear-gradient(180deg, rgba(243,198,111,0.22), rgba(201,151,58,0.16));
-  border-left: 1px solid rgba(243,198,111,0.3);
-  color: rgba(243,198,111,0.75); font-size: 13px; font-weight: 700;
+  background: linear-gradient(180deg, rgba(243,198,111,0.22), rgba(201,151,58,0.15));
+  border-left: 1px solid rgba(243,198,111,0.32);
+  border-top-right-radius: 6px; border-bottom-right-radius: 6px;
+  color: rgba(243,198,111,0.8); font-size: 13px; font-weight: 700;
   transition: background 0.15s, color 0.15s;
 }
-#ctrl-tab:hover { background: rgba(243,198,111,0.55); color: #2a1d05; }
-body.ingame #ctrl-tab { display: flex; }
-body.ingame #game-bar { padding-right: 206px; }
-body.controls-hidden #left-actions,
-body.controls-hidden #right-panel,
-body.controls-hidden #opacity-panel { display: none !important; }
-body.ingame.controls-hidden #ctrl-tab { right: 0; width: 18px; border-radius: 0 6px 6px 0; border-left: 1px solid rgba(243,198,111,0.4); }
-body.ingame.controls-hidden #game-bar { padding-right: 26px; }
+#ctrl-tab:hover { background: linear-gradient(180deg, #f3c66f, #c9973a); color: #2a1d05; }
+body.menu-collapsed #menu { display: none !important; }
+#game-bar, #waiting-screen { padding-right: 210px; }
+body.menu-collapsed #game-bar, body.menu-collapsed #waiting-screen { padding-right: 26px; }

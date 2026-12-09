@@ -8,14 +8,17 @@ document.getElementById('btn-clear-all').addEventListener('click', async () => {
   await window.battleLog.clearAll()
 })
 
-document.getElementById('tab-bar').addEventListener('click', (e) => {
-  const btn = e.target.closest('.tab-btn')
-  if (!btn) return
-  activeTab = btn.dataset.tab
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn))
+function selectTab(tab) {
+  activeTab = tab
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab))
   document.getElementById('log-list').classList.toggle('hidden', activeTab !== 'matches')
   document.getElementById('trends-view').classList.toggle('hidden', activeTab !== 'trends')
+}
+document.getElementById('tab-bar').addEventListener('click', (e) => {
+  const btn = e.target.closest('.tab-btn')
+  if (btn) selectTab(btn.dataset.tab)
 })
+window.battleLog.onTab?.((tab) => selectTab(tab))
 
 window.battleLog.onData((payload) => {
   latestPayload = payload || { battleLog: [], history: [], trends: null }

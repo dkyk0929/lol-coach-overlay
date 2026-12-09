@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('infoWindow', {
   toggleQuietClimb:   () => ipcRenderer.invoke('toggle-quiet-climb'),
   setBarPreset:       (n) => ipcRenderer.invoke('set-bar-preset', n),
   setVoicePrefs:      (v) => ipcRenderer.invoke('set-voice-prefs', v),
+  setBarOpacity:      (v) => ipcRenderer.invoke('set-bar-opacity', v),
+  previewBarOpacity:  (v) => ipcRenderer.send('preview-bar-opacity', v),
   fitHeight:          (h) => ipcRenderer.send('info-fit-height', h),
   toggleClickThrough: () => ipcRenderer.invoke('toggle-click-through'),
   toggleBarPart:      (part) => ipcRenderer.invoke('toggle-bar-part', part),

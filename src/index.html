@@ -15,39 +15,25 @@
   <!-- Drag handle (used while the bar is click-through) -->
   <div id="drag-grip" title="Grab here to move the bar">⋮⋮</div>
 
-  <!-- ── Left action strip — icons on top, Dashboard toggle below ── -->
-  <div id="left-actions">
-    <div id="icon-row">
-      <button id="btn-log"    title="Battle Log">📋</button>
-      <button id="btn-ai"     title="AI Coaching">✦</button>
-      <button id="btn-coffee" title="Buy me a coffee ☕">☕</button>
+  <!-- ── Menu (right side): Trends tile | Dashboard / Settings / AI + mute | window controls ──
+       The edge tab collapses the whole menu. Opacity lives in Settings → Bar options. -->
+  <div id="menu">
+    <button id="btn-log" class="tile" title="Trends: your habits across recent games (Battle Log)"><span class="tile-icon">📈</span><span>TRENDS</span></button>
+    <div id="menu-col">
+      <button id="btn-dashboard" title="Open Dashboard: resizable, place it anywhere (e.g. a second monitor)">DASHBOARD</button>
+      <button id="btn-info" title="Settings: bar options, opacity, voice, presets">⚙ SETTINGS</button>
+      <div id="menu-icons">
+        <button id="btn-ai"  title="AI Coaching">✦ AI</button>
+        <button id="btn-tts" title="Mute / Unmute voice">🔊</button>
+      </div>
     </div>
-    <button id="btn-info" title="Settings — bar options, voice, presets">⚙ SETTINGS</button>
-    <button id="btn-dashboard" title="Open Dashboard — resizable, place it anywhere (e.g. a second monitor)">DASHBOARD</button>
-  </div>
-
-  <!-- ── Right panel — window controls + util ── -->
-  <div id="right-panel">
-    <div id="win-controls">
+    <div id="menu-win">
       <button id="btn-minimize" title="Minimize">−</button>
       <button id="btn-close"    title="Quit Rift SensAI">✕</button>
-    </div>
-    <div class="panel-sep"></div>
-    <div id="util-grid">
-      <button id="btn-tts"     title="Mute / Unmute voice">🔊</button>
-      <button id="btn-opacity" title="Opacity control">85%</button>
+      <button id="btn-coffee"   title="Buy me a coffee ☕">☕</button>
     </div>
   </div>
-
-  <!-- Menu tab: hides / reveals the buttons on the right while a game is running -->
   <div id="ctrl-tab" title="Hide menu">›</div>
-
-  <!-- ── Opacity panel ── -->
-  <div id="opacity-panel" class="hidden">
-    <span class="opacity-label">OPACITY</span>
-    <input type="range" id="opacity-slider" min="20" max="100" value="85" step="1">
-    <span id="opacity-value">85%</span>
-  </div>
 
   <!-- ── Waiting state ── -->
   <div id="waiting-screen">

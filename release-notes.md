@@ -1,7 +1,9 @@
-## Rift SensAI v3.2.1 - Click-Through Fix & Security Hardening
+## Rift SensAI v3.2.1 - New Menu, Click-Through Fix & Security Hardening
 
 - **Grip works while League has focus**: The grip and bar buttons are now clickable during a game without alt-tabbing to the app first.
-- **Menu tucks away in game**: Once a game starts, the buttons on the right (Settings, Dashboard, opacity, minimize, quit) fold away behind a slim tab, which gives the coaching text more room. Click the tab to bring the menu back.
+- **Redesigned right-side menu**: A big gold TRENDS tile opens your habit trends directly. DASHBOARD and SETTINGS sit beside it, with AI and mute below. Coffee, minimize and quit are in a thin column on the edge.
+- **Collapsible menu**: A new tab on the right edge, a mirror of the left grip, folds the whole menu away so the coaching text gets the full width. Click it again to bring the menu back. It stays the way you left it.
+- **Opacity moved into Settings**: Bar opacity is now a slider in Settings → Bar options, with a live preview while you drag. The Settings window itself is now solid and easier to read.
 - **Settings on one page**: The Settings window sizes itself to fit, so there is no scrollbar. The Ctrl+Shift+H hide hotkey was removed, since global hotkeys don't reach League while it has focus. Use the grip to collapse the bar instead.
 - **Quieter top accent**: The gold line on top of the bar is dimmer and no longer glows.
 - **API keys encrypted**: Your Claude, Gemini and Riot keys are now encrypted on your PC with Windows account protection. Existing keys are converted automatically the first time you open the app.

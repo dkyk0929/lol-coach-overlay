@@ -48,6 +48,7 @@ applyPrefs = function (prefs) {
   setToggle('toggle-clickthrough', prefs.clickThrough !== false)
   for (const n of ['full', 'minimal', 'voice']) $('preset-' + n)?.classList.toggle('active', prefs.barPreset === n)
   if (prefs.voice) syncVoiceUI(prefs.voice)
+  if (Number.isFinite(prefs.barOpacity) && !opacityDragging) syncOpacityUI(prefs.barOpacity)
   for (const k of ['jg', 'cs', 'drake', 'coach']) setToggle('part-' + k, prefs.barParts?.[k] !== false)
 }
 // ── Presets + voice ──
@@ -85,6 +86,23 @@ $('voice-test')?.addEventListener('click', () => {
   if (v) u.voice = v
   u.rate = curVoice.rate; u.volume = curVoice.volume
   speechSynthesis.speak(u)
+})
+
+// ── Bar opacity (live preview while dragging, saved on release) ──
+let opacityDragging = false
+function syncOpacityUI(v) {
+  if ($('bar-opacity')) $('bar-opacity').value = v
+  if ($('bar-opacity-v')) $('bar-opacity-v').textContent = v + '%'
+}
+$('bar-opacity')?.addEventListener('input', (e) => {
+  opacityDragging = true
+  const v = parseInt(e.target.value)
+  syncOpacityUI(v)
+  window.infoWindow.previewBarOpacity?.(v)
+})
+$('bar-opacity')?.addEventListener('change', async (e) => {
+  opacityDragging = false
+  applyPrefs(await window.infoWindow.setBarOpacity(parseInt(e.target.value)))
 })
 
 $('toggle-clickthrough')?.addEventListener('click', async () => applyPrefs(await window.infoWindow.toggleClickThrough()))

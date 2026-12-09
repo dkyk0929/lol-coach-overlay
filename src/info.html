@@ -55,6 +55,11 @@
         <button id="preset-minimal" class="preset-btn" title="Jungler + CS only">MINIMAL</button>
         <button id="preset-voice" class="preset-btn" title="Tiny bar, voice does the talking">VOICE-ONLY</button>
       </div>
+      <div class="mode-row slider-row">
+        <span class="mode-name">Opacity</span>
+        <input id="bar-opacity" type="range" min="20" max="100" step="5" value="100" title="How solid the bar looks over the game">
+        <span id="bar-opacity-v" class="mode-desc">100%</span>
+      </div>
       <div class="mode-row">
         <div class="mode-info">
           <span class="mode-name">🖱 Click-through bar</span>
@@ -86,8 +91,8 @@
         <select id="voice-select" class="voice-select"></select>
         <button id="voice-test" class="mode-test" title="Preview voice">▶</button>
       </div>
-      <div class="mode-row"><span class="mode-name">Speed</span><input id="voice-rate" type="range" min="0.7" max="1.6" step="0.05"><span id="voice-rate-v" class="mode-desc"></span></div>
-      <div class="mode-row"><span class="mode-name">Volume</span><input id="voice-vol" type="range" min="0.2" max="1" step="0.05"><span id="voice-vol-v" class="mode-desc"></span></div>
+      <div class="mode-row slider-row"><span class="mode-name">Speed</span><input id="voice-rate" type="range" min="0.7" max="1.6" step="0.05"><span id="voice-rate-v" class="mode-desc"></span></div>
+      <div class="mode-row slider-row"><span class="mode-name">Volume</span><input id="voice-vol" type="range" min="0.2" max="1" step="0.05"><span id="voice-vol-v" class="mode-desc"></span></div>
     </div>
 
 

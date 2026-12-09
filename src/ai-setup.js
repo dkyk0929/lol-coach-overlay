@@ -230,3 +230,22 @@ function showRiotFeedback(msg, type) {
 initRiotSection()
 
 init()
+
+// Fit the window to its content (no scrollbar). Re-runs when switching provider changes the text.
+function fitToContent() {
+  const header = document.getElementById('header')
+  const content = document.getElementById('content')
+  if (!header || !content) return
+  let bottom = 0
+  for (const el of content.children) {
+    if (el.offsetParent === null) continue           // hidden section
+    bottom = Math.max(bottom, el.offsetTop + el.offsetHeight)
+  }
+  const pad = parseFloat(getComputedStyle(content).paddingBottom) || 0
+  window.aiSetup?.fitHeight?.(header.offsetHeight + bottom + pad + 6)   // + window borders
+}
+let fitTimer = null
+const scheduleFit = () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitToContent, 30) }
+window.addEventListener('load', () => { fitToContent(); setTimeout(fitToContent, 300) })
+document.fonts?.ready?.then(fitToContent)
+new MutationObserver(scheduleFit).observe(document.getElementById('content'), { attributes: true, childList: true, subtree: true, characterData: true })

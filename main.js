@@ -449,16 +449,19 @@ ipcMain.on('toggle-info-window', () => {
   if (infoWindow && !infoWindow.isDestroyed()) infoWindow.close()
   else createInfoWindow()
 })
-ipcMain.on('info-fit-height', (event, h) => {
-  if (!infoWindow || infoWindow.isDestroyed() || event.sender !== infoWindow.webContents) return
+// Size a popup window to its content (no scrollbar), centered vertically, capped at the screen
+function fitWindowHeight(win, event, h) {
+  if (!win || win.isDestroyed() || event.sender !== win.webContents) return
   if (!Number.isFinite(h)) return
   let wa
-  try { wa = screen.getDisplayMatching(infoWindow.getBounds()).workArea } catch { wa = screen.getPrimaryDisplay().workArea }
-  const nh = Math.max(400, Math.min(Math.ceil(h), wa.height - 40))
-  const b = infoWindow.getBounds()
+  try { wa = screen.getDisplayMatching(win.getBounds()).workArea } catch { wa = screen.getPrimaryDisplay().workArea }
+  const nh = Math.max(300, Math.min(Math.ceil(h), wa.height - 40))
+  const b = win.getBounds()
   if (Math.abs(b.height - nh) < 2) return
-  infoWindow.setBounds({ x: b.x, y: wa.y + Math.floor((wa.height - nh) / 2), width: b.width, height: nh })
-})
+  win.setBounds({ x: b.x, y: wa.y + Math.floor((wa.height - nh) / 2), width: b.width, height: nh })
+}
+ipcMain.on('info-fit-height', (event, h) => fitWindowHeight(infoWindow, event, h))
+ipcMain.on('ai-setup-fit-height', (event, h) => fitWindowHeight(aiSetupWindow, event, h))
 ipcMain.on('close-info-window', () => { if (infoWindow && !infoWindow.isDestroyed()) infoWindow.close() })
 
 ipcMain.handle('get-ai-status', () => {

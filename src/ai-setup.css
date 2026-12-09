@@ -4,7 +4,7 @@
   --teal: #00dec9;
   --teal-glow: rgba(0, 222, 201, 0.35);
   --panel: rgba(10, 15, 26, 0.82);
-  --panel-bg: rgba(10, 15, 26, 0.82);
+  --panel-bg: rgba(10, 15, 26, 0.98);
   --border-color: rgba(243, 198, 111, 0.15);
   --border-hover: rgba(243, 198, 111, 0.35);
   --text-primary: #f0f3f8;
@@ -73,6 +73,7 @@ body {
   flex: 1; display: flex; flex-direction: column;
   gap: 14px; padding: 14px 18px 14px;
   overflow-y: auto; min-height: 0;
+  position: relative;
 }
 #content::-webkit-scrollbar { width: 4px; }
 #content::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 2px; }

@@ -13,6 +13,22 @@ Live objective timers, jungler tracking, CS and gold deltas, AI-generated coachi
 
 The screenshots below are the app's real windows, rendered with sample match data.
 
+### New in v3.2: a click-through bar you can shape
+
+The in-game bar no longer blocks your mouse: clicks pass through to the game, and only its buttons and the gold grip on the left are clickable. Drag the grip to move the bar, or click it to collapse the bar to a small tab.
+
+![The in-game bar: jungler, CS and gold, dragon count, coaching text, and the gold grip on the left](docs/screenshots/bar-full.png)
+
+Choose how much the bar shows with the **Minimal** and **Voice-only** presets (or toggle each part yourself) from the SETTINGS button. The voice, speed and volume are adjustable there too.
+
+![Minimal bar preset: jungler and CS only](docs/screenshots/bar-minimal.png)
+![Voice-only preset: just the buttons, the voice does the talking](docs/screenshots/bar-voice-only.png)
+![Collapsed bar: a small gold tab, click to expand](docs/screenshots/bar-collapsed.png)
+
+![Settings window with bar presets, bar part toggles, click-through toggle, voice picker and hotkeys](docs/screenshots/settings-window.png)
+
+**Also in v3.2:** Swiftplay is supported (roles are filled in when the game does not report them), live text states facts instead of giving orders, and the bar is solid and readable at 100% opacity. Match Scout (F10) is paused until a Riot Production key is approved.
+
 ### Dashboard: everything in one resizable window
 Jungler status with time since last seen, CS and gold deltas, objective countdowns, drake count, enemy AD/AP damage split, enemy Teleport count, and a scrolling alert feed that doesn't vanish like quick toasts do. Drag it anywhere, including a second monitor.
 

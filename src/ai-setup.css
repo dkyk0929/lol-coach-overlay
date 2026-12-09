@@ -430,3 +430,6 @@ body {
 }
 #riot-save-feedback.success { color: var(--green); }
 #riot-save-feedback.error   { color: var(--red); }
+
+/* Opponent scan paused until a Riot Production key exists (see SCOUT_ENABLED in main.js) */
+#riot-section.scout-paused { display: none !important; }

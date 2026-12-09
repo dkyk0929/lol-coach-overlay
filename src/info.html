@@ -20,7 +20,7 @@
   <div id="content">
     <div class="brand-section">
       <h1 class="brand-name">RIFT SENS<span class="ai-accent">AI</span></h1>
-      <span class="brand-version" id="version-text">v3.1.5</span>
+      <span class="brand-version" id="version-text">v3.2</span>
     </div>
     
     <p class="description">
@@ -48,9 +48,51 @@
       </div>
     </div>
 
+    <div class="modes-section">
+      <div class="hotkeys-title">BAR OPTIONS</div>
+      <div class="preset-row">
+        <button id="preset-full" class="preset-btn" title="Everything on the bar">FULL</button>
+        <button id="preset-minimal" class="preset-btn" title="Jungler + CS only">MINIMAL</button>
+        <button id="preset-voice" class="preset-btn" title="Tiny bar, voice does the talking">VOICE-ONLY</button>
+      </div>
+      <div class="mode-row">
+        <div class="mode-info">
+          <span class="mode-name">🖱 Click-through bar</span>
+          <span class="mode-desc">Clicks pass to the game; gold grip: drag to move, click to collapse</span>
+        </div>
+        <button id="toggle-clickthrough" class="mode-toggle active">ON</button>
+      </div>
+      <div class="mode-row">
+        <div class="mode-info"><span class="mode-name">Jungler tracker</span><span class="mode-desc">Show on bar</span></div>
+        <button id="part-jg" class="mode-toggle active">ON</button>
+      </div>
+      <div class="mode-row">
+        <div class="mode-info"><span class="mode-name">CS / gold diff</span><span class="mode-desc">Show on bar</span></div>
+        <button id="part-cs" class="mode-toggle active">ON</button>
+      </div>
+      <div class="mode-row">
+        <div class="mode-info"><span class="mode-name">Dragon count &amp; timers</span><span class="mode-desc">Turn off if you rely on League's own timers</span></div>
+        <button id="part-drake" class="mode-toggle active">ON</button>
+      </div>
+      <div class="mode-row">
+        <div class="mode-info"><span class="mode-name">Coaching text</span><span class="mode-desc">Off = voice-only, tiny bar</span></div>
+        <button id="part-coach" class="mode-toggle active">ON</button>
+      </div>
+    </div>
+
+    <div class="modes-section">
+      <div class="hotkeys-title">VOICE</div>
+      <div class="mode-row">
+        <select id="voice-select" class="voice-select"></select>
+        <button id="voice-test" class="mode-test" title="Preview voice">▶</button>
+      </div>
+      <div class="mode-row"><span class="mode-name">Speed</span><input id="voice-rate" type="range" min="0.7" max="1.6" step="0.05"><span id="voice-rate-v" class="mode-desc"></span></div>
+      <div class="mode-row"><span class="mode-name">Volume</span><input id="voice-vol" type="range" min="0.2" max="1" step="0.05"><span id="voice-vol-v" class="mode-desc"></span></div>
+    </div>
+
     <div class="hotkeys-section">
       <div class="hotkeys-title">HOTKEYS</div>
-      <div class="hotkey-row"><span class="hotkey-key">F10</span><span class="hotkey-desc">Toggle match scout window</span></div>
+      <div class="hotkey-row"><span class="hotkey-key">Ctrl+Shift+H</span><span class="hotkey-desc">Hide / show bar (may not work while League has focus — click the gold grip instead)</span></div>
     </div>
 
     <div class="links-grid">

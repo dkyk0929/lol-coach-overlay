@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('ctrl', {
   ttsToggle:          ()      => ipcRenderer.invoke('tts-toggle'),
   toggleMinimapChime: ()      => ipcRenderer.invoke('toggle-minimap-chime'),
   toggleQuietClimb:   ()      => ipcRenderer.invoke('toggle-quiet-climb'),
+  toggleClickThrough: ()      => ipcRenderer.invoke('toggle-click-through'),
   openLog:            ()      => ipcRenderer.send('open-battle-log'),
   openAI:             ()      => ipcRenderer.send('open-ai-setup'),
   openUrl:            (url)   => ipcRenderer.send('open-url', url),

@@ -12,14 +12,17 @@
 <body>
 <div id="app">
 
+  <!-- Drag handle (used while the bar is click-through) -->
+  <div id="drag-grip" title="Grab here to move the bar">⋮⋮</div>
+
   <!-- ── Left action strip — icons on top, Dashboard toggle below ── -->
   <div id="left-actions">
     <div id="icon-row">
       <button id="btn-log"    title="Battle Log">📋</button>
       <button id="btn-ai"     title="AI Coaching">✦</button>
       <button id="btn-coffee" title="Buy me a coffee ☕">☕</button>
-      <button id="btn-info"   title="Info & Settings">ℹ️</button>
     </div>
+    <button id="btn-info" title="Settings — bar options, voice, presets">⚙ SETTINGS</button>
     <button id="btn-dashboard" title="Open Dashboard — resizable, place it anywhere (e.g. a second monitor)">DASHBOARD</button>
   </div>
 
@@ -64,7 +67,7 @@
         <span id="jg-last">detecting...</span>
       </div>
 
-      <div class="bar-divider"></div>
+      <div class="bar-divider" id="div-jg"></div>
 
       <!-- CS + Gold zone -->
       <div id="cs-zone">
@@ -73,7 +76,7 @@
         <span id="gold-diff"></span>
       </div>
 
-      <div class="bar-divider"></div>
+      <div class="bar-divider" id="div-cs"></div>
 
       <!-- Drake zone -->
       <div id="drake-zone">
@@ -84,7 +87,7 @@
         <span id="obj-countdown"></span>
       </div>
 
-      <div class="bar-divider"></div>
+      <div class="bar-divider" id="div-drake"></div>
 
       <!-- Coaching zone -->
       <div id="coaching-zone">

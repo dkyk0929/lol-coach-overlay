@@ -6,12 +6,13 @@ const focusText     = $('focus-text')
 const appEl         = $('app')
 
 // ── Opacity system ───────────────────────────────────────────────────────────
-let opacityValue = parseInt(localStorage.getItem('opacityValue') ?? '85')
+// v3.2: new key + default 100% (the old 85% default plus auto-dim made the bar nearly invisible over the game)
+let opacityValue = parseInt(localStorage.getItem('opacityValue2') ?? '100')
 
 function applyOpacity(val) {
   if (val !== undefined) opacityValue = val
   const active = opacityValue / 100
-  const dimmed = Math.max(0.12, active * 0.55)
+  const dimmed = active // no auto-dim: the slider is the single opacity control
   document.documentElement.style.setProperty('--active-opacity', active)
   document.documentElement.style.setProperty('--dimmed-opacity', dimmed)
   const btn = $('btn-opacity')
@@ -20,7 +21,7 @@ function applyOpacity(val) {
   if (valEl) valEl.textContent = `${opacityValue}%`
   const slider = $('opacity-slider')
   if (slider) slider.value = opacityValue
-  localStorage.setItem('opacityValue', opacityValue)
+  localStorage.setItem('opacityValue2', opacityValue)
 }
 
 let opacityPanelOpen = false
@@ -35,6 +36,8 @@ function toggleOpacityPanel() {
 // ── TTS / Voice system ───────────────────────────────────────────────────────
 let ttsMuted = false
 let bestVoice = null
+let voicePrefs = { name: '', rate: 1.06, volume: 0.95 }
+let repickVoice = () => {}
 
 function initVoice() {
   const pick = () => {
@@ -46,7 +49,10 @@ function initVoice() {
     const enUS      = voices.find(v => v.lang === 'en-US')
     const enAny     = voices.find(v => v.lang.startsWith('en'))
     bestVoice = localEnUS || localEn || enUS || enAny || voices[0]
+    const chosen = voicePrefs.name && voices.find(v => v.name === voicePrefs.name)
+    if (chosen) bestVoice = chosen
   }
+  repickVoice = pick
   pick()
   window.speechSynthesis.onvoiceschanged = pick
 }
@@ -81,9 +87,9 @@ function speak(text, urgent = false) {
   }
   const utt   = new SpeechSynthesisUtterance(sanitizeForTTS(text))
   utt.voice   = bestVoice
-  utt.rate    = 1.06
+  utt.rate    = voicePrefs.rate
   utt.pitch   = 1.0
-  utt.volume  = 0.95
+  utt.volume  = voicePrefs.volume
   currentSpeechUrgent = urgent
   utt.onend   = () => { currentSpeechUrgent = false }
   utt.onerror = () => { currentSpeechUrgent = false }
@@ -256,21 +262,71 @@ function setTTSMuted(muted, notify = true) {
 }
 
 // Control panel can toggle TTS and climb-mode preferences remotely
-let overlayPrefs = { minimapChime: true, quietClimbMode: false }
+let overlayPrefs = { minimapChime: true, quietClimbMode: false, clickThrough: true, barParts: { jg: true, cs: true, drake: true, coach: true } }
 let currentActiveDrill = null
 
 window.lolCoach.onSetTtsMuted((muted) => setTTSMuted(muted, false))
 window.lolCoach.onTestMinimapChime?.(() => playMinimapChime())
-window.lolCoach.onOverlayPrefs?.((p) => {
+function applyBarPrefs(p) {
   if (!p) return
   overlayPrefs.minimapChime = !!p.minimapChime
   overlayPrefs.quietClimbMode = !!p.quietClimbMode
+  overlayPrefs.clickThrough = p.clickThrough !== false
+  if (p.voice) { voicePrefs = { ...voicePrefs, ...p.voice }; repickVoice() }
+  overlayPrefs.barParts = { jg: true, cs: true, drake: true, coach: true, ...(p.barParts || {}) }
+  const b = document.body
+  b.classList.toggle('clickthrough', overlayPrefs.clickThrough)
+  for (const k of ['jg', 'cs', 'drake', 'coach']) b.classList.toggle('hide-' + k, overlayPrefs.barParts[k] === false)
+  // Click-through off → normal window; on → start ignoring the mouse until a control is hovered
+  window.lolCoach.setBarMouse?.(overlayPrefs.clickThrough)
+}
+window.lolCoach.onOverlayPrefs?.(applyBarPrefs)
+window.lolCoach.getOverlayState?.().then(applyBarPrefs).catch(() => {})
+
+// ── Click-through: clicks pass to the game except over bar controls ──────────
+const INTERACTIVE_SEL = 'button, input, #opacity-panel, #drag-grip'
+let barIgnoring = null
+function setBarIgnoring(v) {
+  if (barIgnoring === v) return
+  barIgnoring = v
+  window.lolCoach.setBarMouse?.(v)
+}
+document.addEventListener('mousemove', (e) => {
+  if (!overlayPrefs.clickThrough || dragging) return
+  setBarIgnoring(!e.target.closest?.(INTERACTIVE_SEL))
 })
-window.lolCoach.getOverlayState?.().then((p) => {
-  if (!p) return
-  overlayPrefs.minimapChime = !!p.minimapChime
-  overlayPrefs.quietClimbMode = !!p.quietClimbMode
-}).catch(() => {})
+document.addEventListener('mouseleave', () => { if (overlayPrefs.clickThrough && !dragging) setBarIgnoring(true) })
+
+// Collapse: global hotkeys don't reach League in game, so the grip itself (always clickable) toggles a tiny bar
+function setCollapsed(on) {
+  document.body.classList.toggle('collapsed', !!on)
+  localStorage.setItem('barCollapsed', on ? '1' : '0')
+  $('drag-grip').title = on ? 'Click to expand the bar · drag to move' : 'Drag to move · click to collapse the bar'
+}
+setCollapsed(localStorage.getItem('barCollapsed') === '1')
+
+// Manual drag via the grip (OS drag regions don't work while click-through)
+let dragging = false
+$('drag-grip').addEventListener('mousedown', (e) => {
+  if (e.button !== 0) return
+  dragging = true
+  const sx = e.screenX, sy = e.screenY
+  window.lolCoach.barDragStart()
+  let moved = false
+  const move = (ev) => {
+    if (Math.abs(ev.screenX - sx) + Math.abs(ev.screenY - sy) > 4) moved = true
+    if (moved) window.lolCoach.barDragMove(ev.screenX - sx, ev.screenY - sy)
+  }
+  const up = () => {
+    dragging = false
+    window.lolCoach.barDragEnd()
+    if (!moved) setCollapsed(!document.body.classList.contains('collapsed')) // a click (no drag) collapses/expands
+    document.removeEventListener('mousemove', move)
+    document.removeEventListener('mouseup', up)
+  }
+  document.addEventListener('mousemove', move)
+  document.addEventListener('mouseup', up)
+})
 
 $('btn-tts').addEventListener('click', () => setTTSMuted(!ttsMuted))
 
@@ -370,7 +426,13 @@ document.addEventListener('mouseleave', () => { if (state.running) appEl.classLi
 $('btn-log').addEventListener('click',     () => window.lolCoach.toggleBattleLog())
 $('btn-coffee').addEventListener('click',  () => window.lolCoach.openUrl('https://buymeacoffee.com/bdannykimt'))
 $('btn-opacity').addEventListener('click', () => toggleOpacityPanel())
-$('btn-info').addEventListener('click',    () => window.lolCoach.toggleInfoWindow())
+const btnInfo = $('btn-info')
+if (localStorage.getItem('settingsSeen32') !== '1') btnInfo.classList.add('attention')
+btnInfo.addEventListener('click', () => {
+  localStorage.setItem('settingsSeen32', '1')
+  btnInfo.classList.remove('attention')
+  window.lolCoach.toggleInfoWindow()
+})
 $('btn-dashboard').addEventListener('click', () => window.lolCoach.toggleDashboard())
 
 // Opacity slider
@@ -471,12 +533,16 @@ window.lolCoach.onGameData((data) => {
     appEl.classList.add('dimmed')
   }
 
+  // Swiftplay runs on Summoner's Rift (map 11); its gameMode may not read 'CLASSIC'
+  const isRiftMap = gameData.mapNumber === 11 || /summoner|map11/i.test(gameData.mapName || '')
+  const isSwiftplay = /swift/i.test(gameData.gameMode || '')
   const isAramDetected = (
     gameData.gameMode?.toUpperCase().includes('ARAM') ||
     gameData.mapName?.toLowerCase().includes('howling') ||
     gameData.mapName?.toLowerCase().includes('map12') ||
     gameData.mapNumber === 12 ||
-    (allPlayers && allPlayers.length >= 8 && allPlayers.every(p => !p.position || p.position === 'NONE' || p.position === ''))
+    // Position-less lobbies look like ARAM, but Summoner's Rift (map 11, incl. Swiftplay) has no roles assigned
+    (!isRiftMap && allPlayers && allPlayers.length >= 8 && allPlayers.every(p => !p.position || p.position === 'NONE' || p.position === ''))
   )
 
   if (!state.isARAM && isAramDetected) {
@@ -495,7 +561,7 @@ window.lolCoach.onGameData((data) => {
   // rather than risk confidently giving wrong advice. Only acts on a positive
   // detection — a blank gameMode on an early tick never triggers this, so a
   // real SR/ARAM game can't get falsely locked out by incomplete first-tick data.
-  if (!state.unsupportedMode && !state.isARAM && gameData.gameMode && gameData.gameMode !== 'CLASSIC') {
+  if (!state.unsupportedMode && !state.isARAM && gameData.gameMode && gameData.gameMode !== 'CLASSIC' && !isSwiftplay && !(isRiftMap && /^(CLASSIC|SWIFTPLAY)$/i.test(gameData.gameMode))) {
     state.unsupportedMode = true
     console.log('Unsupported game mode detected, disabling tracking:', gameData.gameMode, gameData.mapName, gameData.mapNumber)
     gameScreen.classList.add('hidden')
@@ -860,12 +926,12 @@ function updateDrakeDisplay() {
 
 // ── Early game focus ─────────────────────────────────────────────────────────
 function updateEarlyFocus(gameTime, cs) {
-  if (gameTime < 90) { setFocus('Last hit every minion — 6 cs = 1 kill gold', false); return }
+  if (gameTime < 90) { setFocus('Early CS: 6 minions are worth about one kill in gold', false); return }
   const target = state.targetCS || 7.0
   const deficit = Math.floor((gameTime / 60) * target) - cs
-  if      (deficit <= 5)  setFocus('CS on pace — keep it up!', false)
-  else if (deficit <= 15) setFocus(`Last hit — ${deficit} CS behind pace`, false)
-  else                    setFocus(`Farm focus — ${deficit} CS behind target`, true)
+  if      (deficit <= 5)  setFocus('CS on pace', false)
+  else if (deficit <= 15) setFocus(`${deficit} CS behind pace`, false)
+  else                    setFocus(`${deficit} CS behind target`, true)
 }
 
 // Pending non-urgent hint to show once AI message lock expires
@@ -923,8 +989,9 @@ function renderJungler(livePlayer, gameTime) {
 
   const kda = livePlayer?.scores ? ` | ${livePlayer.scores.kills ?? 0}·${livePlayer.scores.deaths ?? 0}` : ''
 
-  lastEl.textContent = eventStr + kda
-  lastEl.style.color = j.isDead ? '#1FD65F' : '#5A6A7A'
+  lastEl.textContent = 'JG ' + eventStr + kda
+  const stale = !j.isDead && elapsed > 45
+  lastEl.style.color = j.isDead ? '#1FD65F' : (stale ? '#f3c66f' : '#9aa7ba')
 }
 
 // ── Timeline alerts ──────────────────────────────────────────────────────────
@@ -1048,13 +1115,13 @@ function checkEvents(events, activeName, allPlayers, myTeam) {
         state.enemyDrakes++
         if (!stale) {
           if (state.enemyDrakes === 3) {
-            window.lolCoach.showCenterNotif('🐉 ENEMY SOUL POINT — next dragon = Soul. Drop everything and contest!', 'urgent')
+            window.lolCoach.showCenterNotif('🐉 ENEMY SOUL POINT — their next dragon is Dragon Soul', 'urgent')
             playUrgentSound()
-            speak('Enemy soul point! Drop everything and contest next dragon!', true)
+            speak('Enemy soul point. Their next dragon is Dragon Soul.', true)
           } else if (state.enemyDrakes === 4) {
-            window.lolCoach.showCenterNotif('🐉 Enemy has Dragon Soul — avoid extended teamfights!', 'urgent')
+            window.lolCoach.showCenterNotif('🐉 Enemy has Dragon Soul', 'urgent')
             playUrgentSound()
-            speak('Enemy has Dragon Soul. Avoid extended teamfights!', true)
+            speak('Enemy has Dragon Soul.', true)
           }
         }
       }
@@ -1065,7 +1132,7 @@ function checkEvents(events, activeName, allPlayers, myTeam) {
 
       if (!stale && !killerIsAlly && !isElder) {
         if (state.gameTime > 600 && state.allyDrakes < state.enemyDrakes) {
-          setFocus('Match their drake — contest next Dragon', false)
+          setFocus('Enemy leads drakes — next Dragon is contestable', false)
         }
       }
     }
@@ -1224,8 +1291,8 @@ const WAVE_HINTS = [
 ]
 
 const SUPPORT_HINTS = [
-  { time: 480,  msg: 'Ward enemy jungle paths — Herald and Dragon fights incoming', done: false },
-  { time: 840,  msg: 'Buy Control Ward on every back — keep river vision up',  done: false },
+  { time: 480,  msg: 'Herald and Dragon fights incoming — vision around objectives matters', done: false },
+  { time: 840,  msg: 'River vision matters from here — Control Wards provide it',  done: false },
   { time: 1080, msg: 'Roam mid when ADC shoves — look for picks with JG',      done: false },
   { time: 1380, msg: 'Zone enemies off Baron with vision before your team engages', done: false },
 ]
@@ -1255,8 +1322,8 @@ function checkVisionReminder(gameTime, me) {
   if (wardScore < expected) {
     state.lastVisionReminderAt = gameTime
     const msg = isSupport
-      ? `👁 Ward score low (${wardScore}) — place wards and buy Control Ward`
-      : `👁 Vision score low — buy a Control Ward on next back`
+      ? `👁 Ward score low (${wardScore})`
+      : `👁 Vision score low`
     setFocus(msg, false)
   }
 }
@@ -1334,7 +1401,7 @@ function checkObjectiveJgProximity(gameTime, unseen) {
     state.objJgAlertedAt[w.key] = gameTime
     setJunglerThreat('warning')
     pushAlert(`👀 ${state.jungler.champion} unaccounted for — likely near ${w.label}`, 'gank', 'warning')
-    speak(`Watch for ${state.jungler.champion} near ${w.label}`, false)
+    speak(`${state.jungler.champion} unaccounted for, likely near ${w.label}`, false)
   }
 }
 
@@ -1617,9 +1684,9 @@ function checkMissingLaners(allPlayers, myTeam, me, gameTime) {
     if (unseen >= threshold && gameTime - alertedAt > threshold) {
       state.missingAlertAt[enemy.summonerName] = gameTime
       const role = enemy.position === 'MIDDLE' ? 'Mid' : enemy.position === 'TOP' ? 'Top' : 'Bot'
-      const msg  = `👁 Enemy ${role} (${enemy.championName}) missing — check your flank`
+      const msg  = `👁 Enemy ${role} (${enemy.championName}) missing`
       pushAlert(msg, 'missing', enemy.position === 'MIDDLE' ? 'warning' : 'normal')
-      if (enemy.position === 'MIDDLE') speak(`Enemy mid ${enemy.championName} missing. Watch your flank.`, false)
+      if (enemy.position === 'MIDDLE') speak(`Enemy mid ${enemy.championName} missing.`, false)
     }
   }
 }
@@ -1770,7 +1837,7 @@ function checkObjectiveRecallWindow(gameTime, currentGold, me) {
   if (currentGold >= overstayThreshold && gameTime - state.lastOverstayAlertAt >= 120) {
     state.lastOverstayAlertAt = gameTime
     const goldStr = `${Math.floor(currentGold / 100) * 100}g`
-    setFocus(`💰 ${goldStr}+ unspent gold in pocket — look for a clean wave to reset`, false)
+    setFocus(`💰 ${goldStr}+ unspent gold`, false)
   }
 
   if (currentGold < 1100) return

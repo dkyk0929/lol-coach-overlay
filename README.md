@@ -44,6 +44,7 @@ Every match saves an expanded breakdown with habit-aware AI coaching, early-to-l
 - **Enemy item and power-spike alerts**: Zhonya's, Guardian Angel, QSS and other key purchases, plus any completed major item.
 - **Fed-threat and shutdown tracking**: flags fed enemy carries and your own bounty streak.
 - **Enemy damage split and Teleport count**: AD versus AP, and how many Teleports the enemy team has.
+- **Click-through bar with presets (v3.2)**: clicks pass through the bar to the game; drag or click the gold grip to move or collapse it. Pick Full, Minimal or Voice-only, choose what the bar shows, and set your voice, speed and volume from the SETTINGS button. Swiftplay is supported.
 - **Fast updates**: the game is polled every 500 ms, and alerts and voice callouts appear straight away.
 
 **Before and after the game**

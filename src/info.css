@@ -290,3 +290,18 @@ body {
   text-align: center;
   letter-spacing: 0.5px;
 }
+
+.preset-row { display: flex; gap: 6px; }
+.preset-btn {
+  flex: 1; padding: 6px 4px; border-radius: 4px; cursor: pointer;
+  border: 1px solid var(--border-color); background: rgba(140,150,171,0.08);
+  color: var(--text-muted); font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: 0.8px;
+}
+.preset-btn:hover { border-color: var(--border-hover); color: var(--text-primary); }
+.preset-btn.active { background: rgba(0,222,201,0.16); border-color: var(--teal); color: var(--teal); }
+.voice-select {
+  flex: 1; min-width: 0; padding: 4px 6px; border-radius: 4px;
+  background: #0d1320; color: var(--text-primary); border: 1px solid var(--border-color);
+  font-family: var(--font-mono); font-size: 10px;
+}
+#voice-rate, #voice-vol { flex: 1; accent-color: var(--teal); }

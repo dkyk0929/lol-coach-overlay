@@ -30,6 +30,9 @@ let anthropicApiKey = null
 let geminiApiKey = null
 let aiProvider = 'anthropic'
 let lastAICallTime  = 0
+// Match Scout / opponent scan needs a Riot Production API key (dev keys expire daily).
+// Switched off until one is approved; flip to true to bring the feature back.
+const SCOUT_ENABLED = false
 let riotApiKey = null
 let riotRegion = 'americas'   // continent routing for match-v5: americas | europe | asia | sea
 
@@ -198,7 +201,31 @@ function getOverlayPrefs() {
     ttsMuted,
     minimapChime: cfg.minimapChime !== false,
     quietClimbMode: !!cfg.quietClimbMode,
+    clickThrough: cfg.clickThrough !== false,
+    barParts: getBarParts(cfg),
+    voice: getVoicePrefs(cfg),
+    barPreset: cfg.barPreset || 'full',
   }
+}
+
+function getVoicePrefs(cfg = loadConfig()) {
+  const v = cfg.voice && typeof cfg.voice === 'object' ? cfg.voice : {}
+  const num = (x, lo, hi, d) => (Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d)
+  return { name: typeof v.name === 'string' ? v.name : '', rate: num(v.rate, 0.7, 1.6, 1.06), volume: num(v.volume, 0.2, 1, 0.95) }
+}
+
+const BAR_PRESETS = {
+  full:    { jg: true,  cs: true,  drake: true,  coach: true  },
+  minimal: { jg: true,  cs: true,  drake: false, coach: false },
+  voice:   { jg: false, cs: false, drake: false, coach: false },
+}
+
+const BAR_PART_KEYS = ['jg', 'cs', 'drake', 'coach']
+function getBarParts(cfg = loadConfig()) {
+  const saved = cfg.barParts && typeof cfg.barParts === 'object' ? cfg.barParts : {}
+  const out = {}
+  for (const k of BAR_PART_KEYS) out[k] = saved[k] !== false
+  return out
 }
 
 function broadcastOverlayPrefs() {
@@ -242,6 +269,70 @@ ipcMain.handle('toggle-quiet-climb', () => {
   const cfg = loadConfig()
   saveConfig({ quietClimbMode: !cfg.quietClimbMode })
   return broadcastOverlayPrefs()
+})
+
+ipcMain.handle('toggle-click-through', () => {
+  const cfg = loadConfig()
+  saveConfig({ clickThrough: !(cfg.clickThrough !== false) })
+  return broadcastOverlayPrefs()
+})
+
+ipcMain.handle('toggle-bar-part', (_, part) => {
+  if (!BAR_PART_KEYS.includes(part)) return getOverlayPrefs()
+  const parts = getBarParts()
+  parts[part] = !parts[part]
+  saveConfig({ barParts: parts, barPreset: 'custom' })
+  return broadcastOverlayPrefs()
+})
+
+ipcMain.handle('set-bar-preset', (_, name) => {
+  if (!BAR_PRESETS[name]) return getOverlayPrefs()
+  saveConfig({ barParts: { ...BAR_PRESETS[name] }, barPreset: name })
+  return broadcastOverlayPrefs()
+})
+
+ipcMain.handle('set-voice-prefs', (_, v) => {
+  saveConfig({ voice: getVoicePrefs({ voice: v }) })
+  return broadcastOverlayPrefs()
+})
+
+ipcMain.handle('toggle-bar-visible', () => toggleBarVisible())
+
+let barHidden = false
+function toggleBarVisible() {
+  if (!mainWindow || mainWindow.isDestroyed()) return getOverlayPrefs()
+  barHidden = !barHidden
+  if (barHidden) mainWindow.hide(); else mainWindow.showInactive()
+  return getOverlayPrefs()
+}
+
+// Click-through: the bar window ignores the mouse (clicks reach the game) except
+// where the renderer says an interactive control is under the cursor.
+function fromMainBar(event) {
+  return !!mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents
+}
+ipcMain.on('set-bar-mouse', (event, ignore) => {
+  if (!fromMainBar(event)) return
+  mainWindow.setIgnoreMouseEvents(!!ignore, { forward: true })
+})
+
+// Manual drag for the grip handle (the OS drag region can't be used while click-through)
+let barDragOrigin = null
+ipcMain.on('bar-drag-start', (event) => {
+  if (!fromMainBar(event)) return
+  const [x, y] = mainWindow.getPosition()
+  barDragOrigin = { x, y }
+})
+ipcMain.on('bar-drag-move', (event, d) => {
+  if (!fromMainBar(event) || !barDragOrigin) return
+  if (!Number.isFinite(d?.dx) || !Number.isFinite(d?.dy)) return
+  mainWindow.setPosition(Math.round(barDragOrigin.x + d.dx), Math.round(barDragOrigin.y + d.dy))
+})
+ipcMain.on('bar-drag-end', (event) => {
+  if (!fromMainBar(event)) return
+  barDragOrigin = null
+  const [x, y] = mainWindow.getPosition()
+  saveConfig({ barX: x, barY: y })
 })
 
 ipcMain.on('set-tts-state', (_, muted) => {
@@ -296,7 +387,7 @@ function createInfoWindow() {
     infoWindow.focus(); return
   }
   const { width: sw, height: sh } = screen.getPrimaryDisplay().workAreaSize
-  const w = 430, h = 570
+  const w = 430, h = Math.min(780, sh - 40)
   infoWindow = new BrowserWindow({
     width: w, height: h,
     x: Math.floor((sw - w) / 2),
@@ -539,7 +630,7 @@ function initAI(cfg) {
   anthropicApiKey = cfg.apiKey?.trim() || null
   geminiApiKey = cfg.geminiApiKey?.trim() || null
   aiProvider = cfg.aiProvider || 'anthropic'
-  riotApiKey = cfg.riotApiKey?.trim() || null
+  riotApiKey = SCOUT_ENABLED ? (cfg.riotApiKey?.trim() || null) : null
   riotRegion = cfg.riotRegion || 'americas'
 }
 
@@ -1263,6 +1354,7 @@ function createGameScoutWindow() {
 }
 
 function toggleGameScoutWindow() {
+  if (!SCOUT_ENABLED) return
   if (gameScoutWindow && !gameScoutWindow.isDestroyed()) { gameScoutWindow.close(); return }
   createGameScoutWindow()
 }
@@ -1410,6 +1502,10 @@ function processChampSelect(session) {
     spell1:     p.spell1Id ?? 0,
     spell2:     p.spell2Id ?? 0,
   }))
+
+  for (const m of myTeam) {
+    if (m.champion && m.position) lcuAssignedByChamp[m.champion] = m.position
+  }
 
   const bans = []
   for (const group of (session.actions ?? [])) {
@@ -1746,6 +1842,38 @@ function showGameScout(gameData) {
   }
 }
 
+// ── Role assignment for modes where the Live Client API leaves `position` blank (e.g. Swiftplay) ──
+// Roles are known to the game at loading screen but may not be exposed. Fill gaps from:
+//  1. LCU champ-select assignedPosition (own team), 2. Smite => JUNGLE, 3. roster order
+let lcuAssignedByChamp = {}
+const ROLE_ORDER = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
+const hasRole = (p) => ROLE_ORDER.includes(String(p?.position || '').toUpperCase())
+const hasSmite = (p) => [p?.summonerSpells?.summonerSpellOne, p?.summonerSpells?.summonerSpellTwo]
+  .some(sp => /smite/i.test(`${sp?.displayName || ''} ${sp?.rawDisplayName || ''}`))
+
+function fillMissingPositions(data) {
+  const players = data?.allPlayers
+  if (!Array.isArray(players) || players.length < 2) return
+  for (const team of [...new Set(players.map(p => p.team))]) {
+    const roster = players.filter(p => p.team === team)
+    if (roster.every(hasRole)) continue
+    const taken = new Set(roster.filter(hasRole).map(p => p.position.toUpperCase()))
+    const open = roster.filter(p => !hasRole(p))
+    const assign = (p, role) => { p.position = role; p.positionInferred = true; taken.add(role); open.splice(open.indexOf(p), 1) }
+    for (const p of [...open]) {                       // 1. LCU assignment
+      const r = lcuAssignedByChamp[p.championName]
+      if (r && !taken.has(r)) assign(p, r)
+    }
+    for (const p of [...open]) {                       // 2. Smite carrier is the jungler
+      if (!taken.has('JUNGLE') && hasSmite(p)) assign(p, 'JUNGLE')
+    }
+    if (roster.length === 5) {                         // 3. roster order for what's left
+      const free = ROLE_ORDER.filter(r => !taken.has(r))
+      for (const p of [...open]) { if (free.length) assign(p, free.shift()) }
+    }
+  }
+}
+
 function startPolling() {
   let pollInFlight = false
   const scheduleNext = () => {
@@ -1765,6 +1893,7 @@ function startPolling() {
           cachedGameResult = ev.Result
         }
       }
+      fillMissingPositions(data)
       showGameScout(data)
       if (mainWindow && !mainWindow.isDestroyed())
         mainWindow.webContents.send('game-data', data)
@@ -2189,6 +2318,9 @@ app.whenReady().then(() => {
   uIOhook.on('keydown', (e) => {
     if (e.ctrlKey && e.shiftKey && e.keycode === UiohookKey.C) {
       setImmediate(() => toggleControlPanel())
+    }
+    if (e.ctrlKey && e.shiftKey && e.keycode === UiohookKey.H) {
+      setImmediate(() => toggleBarVisible())
     }
     if (e.keycode === UiohookKey.F10) {
       console.log('F10 pressed (uiohook) — toggling scout window')

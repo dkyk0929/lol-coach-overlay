@@ -1,3 +1,17 @@
+## Rift SensAI v3.2 - Click-Through Bar, Bar Presets, Voice Picker & Swiftplay
+
+Built from your YouTube comments. Thank you.
+
+- **Click-through bar**: The bar no longer blocks mouse clicks, so clicks land on the game underneath. Only its buttons and a new gold grip on the left edge are clickable. Drag the grip to move the bar, click it to collapse the bar to a small tab and click again to expand. Turn click-through off in Settings if you prefer the old behavior.
+- **Solid, readable bar**: The bar background is nearly opaque and no longer fades when your cursor leaves it. Opacity defaults to 100% and the slider is the only control.
+- **Bar presets and toggles**: New SETTINGS button with Full, Minimal and Voice-only presets, plus on/off toggles for the jungler tracker, CS/gold diff, dragon count and coaching text.
+- **Voice picker**: Choose any installed English voice, speed and volume, with a preview button.
+- **Swiftplay support**: Swiftplay games are recognized as Summoner's Rift. When the game data leaves roles blank, roles are filled in from champ select, the Smite carrier and roster order, so jungler tracking works. Roster order is a best guess for the other lanes.
+- **Facts, not orders**: Live text and voice lines were reworded to describe the situation instead of telling you what to do, for example "Enemy has Dragon Soul" instead of "Avoid extended teamfights".
+- **Clearer jungler line**: The bar shows "JG" before the enemy jungler, and the text turns gold when they have been unseen for 45 seconds.
+- **Hide hotkey**: Ctrl+Shift+H hides or shows the bar. League's anti-cheat can block global hotkeys while the game has focus, so use the gold grip as the reliable option.
+- **Match Scout paused**: The opponent scan and the F10 scout window are hidden, along with the Riot API key setup, until a Riot Production key is approved. Claude and Gemini setup is now the only key field.
+
 ## Rift SensAI v3.1.5 - Accurate Battle Log Trends Stats
 
 - **Session Fatigue now matches its header**: The "Games 1–3 / Game 4+" and "Daytime / Late Night" cards counted your last **40** games while the Trends header said "Last 20 matches", so the numbers didn't add up. They now use the same 20-game window as every other Trends stat.
@@ -157,10 +171,14 @@ The jungler status readout in the bar (and now the dashboard) shows elapsed time
 
 ## Rift SensAI v2.0.1 - Match Scout Rough-Edge Notice
 
+> **Note (v3.2):** Match Scout / Opponent Scan is paused. It needs a Riot Production API key (dev keys expire daily), which isn't approved yet. It's hidden in the app until then.
+
 ### Notes
 - Added a clear in-app notice to the Opponent Scan setup section: since we're still on a personal Riot Dev key (not yet approved for Production), the key expires every 24 hours and needs to be re-copied and re-saved roughly once a day for Match Scout to keep working. This will go away once Riot approves our Production key application.
 
 ## Rift SensAI v2.0.0 - Match Scout, Riot API Integration & Rebrand
+
+> **Note (v3.2):** Match Scout (F10) and the Riot API key setup described below are paused and hidden in the app until a Riot Production key is approved.
 
 This is a major update — the app is renamed from "LoL Coach Overlay" to **Rift SensAI**, and adds a full opponent/teammate scouting system alongside a pass on Riot API compliance.
 

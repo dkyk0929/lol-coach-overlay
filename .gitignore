@@ -4,3 +4,6 @@ package-lock.json
 build-output.txt
 build.log
 make-icon.js
+
+# raw video footage
+footage/

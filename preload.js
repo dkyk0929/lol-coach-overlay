@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('lolCoach', {
   onSetTtsMuted:      (cb) => ipcRenderer.on('set-tts-muted', (_, m) => cb(m)),
   onTestMinimapChime: (cb) => ipcRenderer.on('test-minimap-chime', () => cb()),
   onOverlayPrefs:     (cb) => ipcRenderer.on('overlay-prefs', (_, p) => cb(p)),
+  onBarCursor:      (cb) => ipcRenderer.on('bar-cursor', (_, pt) => cb(pt)),
   setBarMouse:      (ignore) => ipcRenderer.send('set-bar-mouse', !!ignore),
   barDragStart:     ()       => ipcRenderer.send('bar-drag-start'),
   barDragMove:      (dx, dy) => ipcRenderer.send('bar-drag-move', { dx, dy }),

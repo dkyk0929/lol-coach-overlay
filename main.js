@@ -316,6 +316,24 @@ ipcMain.on('set-bar-mouse', (event, ignore) => {
   mainWindow.setIgnoreMouseEvents(!!ignore, { forward: true })
 })
 
+// While League has focus Windows stops forwarding mouse-move events to a click-through window,
+// so the renderer can't see hovers. Poll the real cursor position here instead and hand the
+// in-window coordinates to the renderer, which decides whether a control is under the cursor.
+let barPollTick = 0
+setInterval(() => {
+  if (!mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()) return
+  if (inMemoryConfig && inMemoryConfig.clickThrough === false) return
+  // Keep the bar above a borderless game window that took focus (never steals focus)
+  if (++barPollTick % 30 === 0 && !mainWindow.isFocused()) {
+    try { mainWindow.setAlwaysOnTop(true, 'screen-saver'); mainWindow.moveTop() } catch {}
+  }
+  if (barDragOrigin) return
+  const pt = screen.getCursorScreenPoint()
+  const b = mainWindow.getBounds()
+  const inside = pt.x >= b.x && pt.x < b.x + b.width && pt.y >= b.y && pt.y < b.y + b.height
+  mainWindow.webContents.send('bar-cursor', inside ? { x: pt.x - b.x, y: pt.y - b.y } : null)
+}, 33)
+
 // Manual drag for the grip handle (the OS drag region can't be used while click-through)
 let barDragOrigin = null
 ipcMain.on('bar-drag-start', (event) => {

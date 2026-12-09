@@ -296,6 +296,13 @@ document.addEventListener('mousemove', (e) => {
   setBarIgnoring(!e.target.closest?.(INTERACTIVE_SEL))
 })
 document.addEventListener('mouseleave', () => { if (overlayPrefs.clickThrough && !dragging) setBarIgnoring(true) })
+// Cursor position polled by the main process (works even while the game has focus)
+window.lolCoach.onBarCursor?.((pt) => {
+  if (!overlayPrefs.clickThrough || dragging) return
+  if (!pt) return setBarIgnoring(true)
+  const el = document.elementFromPoint(pt.x, pt.y)
+  setBarIgnoring(!el?.closest?.(INTERACTIVE_SEL))
+})
 
 // Collapse: global hotkeys don't reach League in game, so the grip itself (always clickable) toggles a tiny bar
 function setCollapsed(on) {

@@ -1962,6 +1962,26 @@ function fillMissingPositions(data) {
   }
 }
 
+// The Live Client's gameMode may not name Swiftplay, so ask the League client which queue this is
+let currentQueueIsSwiftplay = false
+let queueInfoKnown = false
+let queueInfoLastTry = 0
+function refreshQueueInfo() {
+  if (queueInfoKnown || !lcuPort || !lcuPass) return
+  const now = Date.now()
+  if (now - queueInfoLastTry < 5000) return
+  queueInfoLastTry = now
+  fetchLCU('/lol-gameflow/v1/session').then((s) => {
+    // Only trust the queue while a match is actually running (a lobby can show a different queue)
+    if (!['InProgress', 'Reconnect'].includes(s?.phase)) return
+    const q = s?.gameData?.queue
+    if (!q) return
+    queueInfoKnown = true
+    currentQueueIsSwiftplay = q.id === 480 || /swift/i.test(`${q.gameMode || ''} ${q.name || ''} ${q.description || ''}`)
+  }).catch(() => {})
+}
+function resetQueueInfo() { queueInfoKnown = false; currentQueueIsSwiftplay = false; queueInfoLastTry = 0 }
+
 function startPolling() {
   let pollInFlight = false
   const scheduleNext = () => {
@@ -1982,11 +2002,14 @@ function startPolling() {
         }
       }
       fillMissingPositions(data)
+      refreshQueueInfo()
+      if (data) data.swiftplay = currentQueueIsSwiftplay
       showGameScout(data)
       if (mainWindow && !mainWindow.isDestroyed())
         mainWindow.webContents.send('game-data', data)
     } catch {
       if (gameWasRunning) {
+        resetQueueInfo()
         // Game just ended — try one final events fetch to capture GameEnd result.
         // Even if the API is already down we still send cachedGameResult if we have it.
         gameWasRunning = false

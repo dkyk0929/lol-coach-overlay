@@ -152,6 +152,10 @@ function isCoachStatementRelevant(text, apiElapsedTime = 0) {
 
   // Void Grubs and Rift Herald are one-time objectives with a hard despawn —
   // once that window's closed, any mention of them is stale by definition.
+  if ((hasGrubs || hasHerald) && state.isSwiftplay) {
+    console.log(`[Relevance Filter] Rejected — Swiftplay has no Void Grubs or Rift Herald: "${text}"`);
+    return false;
+  }
   if (hasGrubs && state.gameTime > 495) {
     console.log(`[Relevance Filter] Rejected — Void Grubs window already closed: "${text}"`);
     return false;
@@ -304,17 +308,17 @@ function setMenuCollapsed(on) {
   ctrlTab.title = on ? 'Show menu (Trends, Dashboard, Settings…)' : 'Hide menu'
 }
 setMenuCollapsed(localStorage.getItem('menuCollapsed') === '1')
-ctrlTab.addEventListener('click', () => { menuAutoHidden = false; setMenuCollapsed(!document.body.classList.contains('menu-collapsed')) })
+ctrlTab.addEventListener('click', () => setMenuCollapsed(!document.body.classList.contains('menu-collapsed')))
 
 // Auto-hide: fold the menu at game start; reopen after the game only if auto-hide was what closed it
 let menuAutoHidden = false
 function autoHideMenuForGame() {
-  if (!overlayPrefs.autoHideMenu || document.body.classList.contains('menu-collapsed')) return
+  if (!overlayPrefs.autoHideMenu) return
   menuAutoHidden = true
   setMenuCollapsed(true)
 }
 function restoreMenuAfterGame() {
-  if (!menuAutoHidden) return
+  if (!overlayPrefs.autoHideMenu || !menuAutoHidden) return   // only after a game it hid the menu for
   menuAutoHidden = false
   setMenuCollapsed(false)
 }
@@ -413,6 +417,8 @@ function freshState() {
     objJgAlertedAt: {},
     csDeltaHistory: [],
     nextDragonSpawn: 300,
+    nextDragonIsElder: false,
+    isSwiftplay: false,
     nextBaronSpawn: 1200,
     isARAM: false,
     unsupportedMode: false,
@@ -565,7 +571,11 @@ window.lolCoach.onGameData((data) => {
 
   // Swiftplay runs on Summoner's Rift (map 11); its gameMode may not read 'CLASSIC'
   const isRiftMap = gameData.mapNumber === 11 || /summoner|map11/i.test(gameData.mapName || '')
-  const isSwiftplay = /swift/i.test(gameData.gameMode || '')
+  const isSwiftplay = /swift/i.test(gameData.gameMode || '') || data.swiftplay === true
+  if (isSwiftplay && !state.isSwiftplay) {
+    state.isSwiftplay = true
+    if (state.nextBaronSpawn === CLASSIC_BARON_AT) state.nextBaronSpawn = SWIFT_BARON_AT
+  }
   const isAramDetected = (
     gameData.gameMode?.toUpperCase().includes('ARAM') ||
     gameData.mapName?.toLowerCase().includes('howling') ||
@@ -953,7 +963,7 @@ function updateDrakeDisplay() {
   $('ally-drakes').textContent  = state.allyDrakes
   $('enemy-drakes').textContent = state.enemyDrakes
   const zone = $('drake-zone')
-  zone.classList.toggle('soul-warning', state.enemyDrakes >= 3)
+  zone.classList.toggle('soul-warning', state.enemyDrakes >= (state.isSwiftplay ? 1 : 3))
 }
 
 // ── Early game focus ─────────────────────────────────────────────────────────
@@ -1032,9 +1042,11 @@ const ALERT_CATS = new Set(['objective'])
 
 function checkTimeline(gameTime) {
   if (state.isARAM) return
-  for (const alert of TIMELINE_ALERTS) {
-    if (!state.shownTimeline.has(alert.time) && gameTime >= alert.time) {
-      state.shownTimeline.add(alert.time)
+  const list = state.isSwiftplay ? SWIFTPLAY_TIMELINE : TIMELINE_ALERTS
+  for (const alert of list) {
+    const key = alert.time + '|' + alert.msg
+    if (!state.shownTimeline.has(key) && gameTime >= alert.time) {
+      state.shownTimeline.add(key)
       // Skip alerts more than 45s in the past — avoids firing stale objective
       // warnings when the overlay starts mid-game or state resets
       if (gameTime - alert.time > 45) continue
@@ -1052,7 +1064,7 @@ function checkTimeline(gameTime) {
       if (ALERT_CATS.has(alert.cat)) {
         pushAlert(msg, alert.cat, alert.pri)
         // Feature 1: Speak urgent objective alerts
-        if (alert.pri === 'urgent') speak(msg.replace(/[🐛🐉🟣⚔⚠]/gu, '').trim(), true)
+        if (alert.pri === 'urgent') speak(msg.replace(/[🐛🐉🟣⚔⚠]/gu, '').replace(/\(\d+:\d+\)/, '').trim(), true)
       } else {
         setFocus(msg, alert.pri === 'urgent')
       }
@@ -1070,24 +1082,27 @@ function checkRespawnAlerts(gameTime) {
   if (dSpawn > 300) {
     const dLeft = dSpawn - gameTime
     const d30 = `d-${dSpawn}-30`, d15 = `d-${dSpawn}-15`, d0 = `d-${dSpawn}-0`
-    if (!state.respawnAlerted.has(d30) && dLeft <= 30 && dLeft > 15) {
+    const dName = state.nextDragonIsElder ? 'Elder Dragon' : 'Dragon'
+    // Swiftplay's fixed 15:00 Elder is announced by the timeline already
+    const fixedElder = state.isSwiftplay && dSpawn === SWIFT_ELDER_AT
+    if (!fixedElder && !state.respawnAlerted.has(d30) && dLeft <= 30 && dLeft > 15) {
       state.respawnAlerted.add(d30)
-      pushAlert('🐉 Dragon respawns in 30s', 'objective', 'warning')
+      pushAlert(`🐉 ${dName} spawns in 30s`, 'objective', 'warning')
     }
-    if (!state.respawnAlerted.has(d15) && dLeft <= 15 && dLeft > 0) {
+    if (!fixedElder && !state.respawnAlerted.has(d15) && dLeft <= 15 && dLeft > 0) {
       state.respawnAlerted.add(d15)
-      pushAlert('🐉 Dragon respawns in 15s', 'objective', 'warning')
+      pushAlert(`🐉 ${dName} spawns in 15s`, 'objective', 'warning')
     }
-    if (!state.respawnAlerted.has(d0) && dLeft <= 0) {
+    if (!fixedElder && !state.respawnAlerted.has(d0) && dLeft <= 0) {
       state.respawnAlerted.add(d0)
-      pushAlert('🐉 DRAGON BACK UP', 'objective', 'urgent')
-      speak('Dragon is back up', true)
+      pushAlert(`🐉 ${dName.toUpperCase()} UP`, 'objective', 'urgent')
+      speak(`${dName} is up`, true)
     }
   }
 
-  // Baron respawns (first spawn at 1200s handled by TIMELINE_ALERTS)
+  // Baron respawns (first spawn handled by the timeline: 20:00, or 12:00 in Swiftplay)
   const bSpawn = state.nextBaronSpawn
-  if (bSpawn > 1200) {
+  if (bSpawn !== (state.isSwiftplay ? SWIFT_BARON_AT : CLASSIC_BARON_AT)) {
     const bLeft = bSpawn - gameTime
     const b50 = `b-${bSpawn}-50`, b15 = `b-${bSpawn}-15`, b0 = `b-${bSpawn}-0`
     if (!state.respawnAlerted.has(b50) && bLeft <= 50 && bLeft > 35) {
@@ -1136,8 +1151,9 @@ function checkEvents(events, activeName, allPlayers, myTeam) {
     // Drake stack tracking (ARAM has no Drake/Baron/JG)
     if (!state.isARAM && ev.EventName === 'DragonKill') {
       const killerIsAlly = isAllyObjectiveEvent(ev, myTeam, allPlayers)
+      const SOUL_AT = state.isSwiftplay ? 2 : 4
       const isElder = String(ev.DragonType || '').toLowerCase().includes('elder') ||
-        (state.allyDrakes >= 4 || state.enemyDrakes >= 4)
+        (state.allyDrakes >= SOUL_AT || state.enemyDrakes >= SOUL_AT)
       if (isElder) {
         state.elderBuffUntil = ev.EventTime + 150
         state.elderBuffAlly  = killerIsAlly
@@ -1146,11 +1162,11 @@ function checkEvents(events, activeName, allPlayers, myTeam) {
       } else {
         state.enemyDrakes++
         if (!stale) {
-          if (state.enemyDrakes === 3) {
+          if (state.enemyDrakes === SOUL_AT - 1) {
             window.lolCoach.showCenterNotif('🐉 ENEMY SOUL POINT — their next dragon is Dragon Soul', 'urgent')
             playUrgentSound()
             speak('Enemy soul point. Their next dragon is Dragon Soul.', true)
-          } else if (state.enemyDrakes === 4) {
+          } else if (state.enemyDrakes === SOUL_AT) {
             window.lolCoach.showCenterNotif('🐉 Enemy has Dragon Soul', 'urgent')
             playUrgentSound()
             speak('Enemy has Dragon Soul.', true)
@@ -1158,9 +1174,20 @@ function checkEvents(events, activeName, allPlayers, myTeam) {
         }
       }
 
-      // Elder Dragon spawns 6 min after Soul (4th drake by either team) or after an Elder kill
-      const soulClaimed = state.allyDrakes >= 4 || state.enemyDrakes >= 4
-      state.nextDragonSpawn = ev.EventTime + (soulClaimed ? 360 : 300)
+      if (state.isSwiftplay) {
+        // Swiftplay: 2 elemental drakes total; Elder always arrives at 15:00 (an uncontested drake
+        // despawns then), and respawns 6 min after each Elder kill
+        const drakesTaken = state.allyDrakes + state.enemyDrakes
+        if (isElder)                          { state.nextDragonSpawn = ev.EventTime + 360; state.nextDragonIsElder = true }
+        else if (drakesTaken >= 2)            { state.nextDragonSpawn = Math.max(SWIFT_ELDER_AT, ev.EventTime + 1); state.nextDragonIsElder = true }
+        else if (ev.EventTime + 300 >= SWIFT_ELDER_AT) { state.nextDragonSpawn = SWIFT_ELDER_AT; state.nextDragonIsElder = true }
+        else                                  { state.nextDragonSpawn = ev.EventTime + 300; state.nextDragonIsElder = false }
+      } else {
+        // Elder Dragon spawns 6 min after Soul (4th drake by either team) or after an Elder kill
+        const soulClaimed = state.allyDrakes >= 4 || state.enemyDrakes >= 4
+        state.nextDragonSpawn = ev.EventTime + (soulClaimed ? 360 : 300)
+        state.nextDragonIsElder = soulClaimed
+      }
 
       if (!stale && !killerIsAlly && !isElder) {
         if (state.gameTime > 600 && state.allyDrakes < state.enemyDrakes) {
@@ -1263,8 +1290,8 @@ function checkEvents(events, activeName, allPlayers, myTeam) {
         const untilBaron  = state.nextBaronSpawn - t
         if (untilDragon >= 0 && untilDragon <= 60) nearObj = 'Dragon'
         else if (untilBaron >= 0 && untilBaron <= 60) nearObj = 'Baron'
-        else if (t >= 420 && t < 480) nearObj = 'Void Grubs'
-        else if (t >= 840 && t < 900) nearObj = 'Rift Herald'
+        else if (!state.isSwiftplay && t >= 420 && t < 480) nearObj = 'Void Grubs'
+        else if (!state.isSwiftplay && t >= 840 && t < 900) nearObj = 'Rift Herald'
       }
       state.deathLog.push({
         id:            ev.EventID,
@@ -1288,6 +1315,7 @@ function checkEvents(events, activeName, allPlayers, myTeam) {
 
     if (ev.EventName === 'GameEnd') {
       state.gameResult = ev.Result ?? null  // 'Win' or 'Lose'
+      restoreMenuAfterGame()                // victory / defeat screen: bring the menu back
     }
 
     if (!stale) {
@@ -1323,7 +1351,7 @@ const WAVE_HINTS = [
 ]
 
 const SUPPORT_HINTS = [
-  { time: 480,  msg: 'Herald and Dragon fights incoming — vision around objectives matters', done: false },
+  { time: 480,  msg: 'Objective fights incoming — vision around them matters', done: false },
   { time: 840,  msg: 'River vision matters from here — Control Wards provide it',  done: false },
   { time: 1080, msg: 'Roam mid when ADC shoves — look for picks with JG',      done: false },
   { time: 1380, msg: 'Zone enemies off Baron with vision before your team engages', done: false },
@@ -1420,9 +1448,11 @@ function checkObjectiveJgProximity(gameTime, unseen) {
   if (state.isARAM || unseen < 25) return
 
   const windows = [
-    { key: 'grubs',  start: 440,                        end: 495,                        label: 'Void Grubs' },
-    { key: 'herald', start: 860,                         end: 915,                        label: 'Rift Herald' },
-    { key: 'dragon', start: state.nextDragonSpawn - 35,  end: state.nextDragonSpawn + 25, label: 'Dragon'      },
+    ...(state.isSwiftplay ? [] : [
+      { key: 'grubs',  start: 440,                       end: 495,                       label: 'Void Grubs' },
+      { key: 'herald', start: 860,                       end: 915,                       label: 'Rift Herald' },
+    ]),
+    { key: 'dragon', start: state.nextDragonSpawn - 35,  end: state.nextDragonSpawn + 25, label: state.nextDragonIsElder ? 'Elder Dragon' : 'Dragon' },
     { key: 'baron',  start: state.nextBaronSpawn  - 45,  end: state.nextBaronSpawn  + 25, label: 'Baron'       },
   ]
 
@@ -1462,7 +1492,7 @@ async function requestGamePlan() {
     scoutCtx ? scoutCtx : '',
     state.isARAM
       ? 'CRITICAL ARAM RULES: This is an ARAM match. There are NO junglers, NO Scuttle Crabs, NO Void Grubs, NO Dragons, NO Barons, NO laning phases, and NO roaming. DO NOT mention Scuttle Crab, Void Grubs, Dragon, Baron, junglers, or roaming under any circumstances.\nTRIGGER: ARAM game just started — give a 2-sentence teamfight and positioning strategy.'
-      : 'TRIGGER: game just started — give a 2-sentence laning strategy. If any enemies are high elo (Diamond+), mention the threat.',
+      : (state.isSwiftplay ? 'MODE: SWIFTPLAY — Baron at 12:00, NO Void Grubs or Rift Herald, 2 drakes = Dragon Soul, Elder at 15:00.\n' : '') + 'TRIGGER: game just started — give a 2-sentence laning strategy. If any enemies are high elo (Diamond+), mention the threat.',
   ].filter(Boolean).join('\n')
 
   try {
@@ -1539,20 +1569,24 @@ async function requestAICoaching(trigger) {
   const dragonLeft = state.nextDragonSpawn - state.gameTime
   const objParts   = []
   if (!state.isARAM) {
+    if (state.isSwiftplay) {
+      objParts.push('MODE: SWIFTPLAY — Baron spawns at 12:00 (not 20:00), there are NO Void Grubs and NO Rift Herald, only 2 elemental drakes spawn (2 = Dragon Soul), and Elder Dragon spawns at 15:00. These override any general timing rules.')
+    }
     if (state.baronBuffUntil > state.gameTime) {
       objParts.push(`Active Baron Buff: ${state.baronBuffAlly ? 'ALLY' : 'ENEMY'} (${Math.ceil(state.baronBuffUntil - state.gameTime)}s left)`)
     }
     if (state.elderBuffUntil > state.gameTime) {
       objParts.push(`Active Elder Buff: ${state.elderBuffAlly ? 'ALLY' : 'ENEMY'} (${Math.ceil(state.elderBuffUntil - state.gameTime)}s left)`)
     }
-    if (state.gameTime >= 1200) {
+    if (state.gameTime >= state.nextBaronSpawn - 180) {
       objParts.push(baronLeft <= 0
         ? `Baron: ALIVE NOW (spawned at ${fmtTime(state.nextBaronSpawn)})`
         : `Baron: spawns at ${fmtTime(state.nextBaronSpawn)} (in ${Math.ceil(baronLeft)}s)`)
     }
+    const dLabel = state.nextDragonIsElder ? 'Elder Dragon' : 'Dragon'
     objParts.push(dragonLeft <= 0
-      ? `Dragon: ALIVE NOW (spawned at ${fmtTime(state.nextDragonSpawn)})`
-      : `Dragon: spawns at ${fmtTime(state.nextDragonSpawn)} (in ${Math.ceil(dragonLeft)}s)`)
+      ? `${dLabel}: ALIVE NOW (spawned at ${fmtTime(state.nextDragonSpawn)})`
+      : `${dLabel}: spawns at ${fmtTime(state.nextDragonSpawn)} (in ${Math.ceil(dragonLeft)}s)`)
   }
 
   // Find lane opponent for accurate level/CS comparison
@@ -1876,8 +1910,8 @@ function checkObjectiveRecallWindow(gameTime, currentGold, me) {
   const upcoming = [
     { key: `d-${state.nextDragonSpawn}`, spawn: state.nextDragonSpawn, label: 'Dragon' },
     { key: `b-${state.nextBaronSpawn}`,  spawn: state.nextBaronSpawn,  label: 'Baron' },
-    ...(gameTime < 480 ? [{ key: 'grubs-480',  spawn: 480, label: 'Void Grubs' }] : []),
-    ...(gameTime < 900 ? [{ key: 'herald-900', spawn: 900, label: 'Rift Herald' }] : []),
+    ...(!state.isSwiftplay && gameTime < 480 ? [{ key: 'grubs-480',  spawn: 480, label: 'Void Grubs' }] : []),
+    ...(!state.isSwiftplay && gameTime < 900 ? [{ key: 'herald-900', spawn: 900, label: 'Rift Herald' }] : []),
   ]
   for (const obj of upcoming) {
     const left = obj.spawn - gameTime

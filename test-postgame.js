@@ -1,8 +1,9 @@
 const https = require('https')
-const fs = require('fs')
 
-const config = JSON.parse(fs.readFileSync('C:\\Users\\bdann\\AppData\\Roaming\\lol-coach-overlay\\config.json', 'utf8'))
-const geminiApiKey = config.geminiApiKey
+// Dev-only prompt test. Saved keys are encrypted since v3.3, so pass the key in an environment variable:
+//   $env:GEMINI_API_KEY = '...'; node test-postgame.js
+const geminiApiKey = process.env.GEMINI_API_KEY
+if (!geminiApiKey) { console.error('Set GEMINI_API_KEY first.'); process.exit(1) }
 
 const systemText = 'You are a League of Legends post-game coach. Analyze why the player won or lost based on their stats and key events. Give 3-4 specific sentences. Identify the single most important factor and one concrete thing to improve next game. Reference their champion, role, and actual numbers. No fluff. No markdown, no asterisks, no bold formatting — plain text only.'
 const userText = `Game result: Win

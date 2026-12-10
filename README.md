@@ -32,7 +32,7 @@ v3.3 came out of playtesting and a code review from the community. Here is what 
 **Why:** During a game you need the timers and coaching text, not buttons. Hiding the menu gives the text more room and keeps the bar small over your game.
 
 #### Swiftplay gets its own objective timers
-The bar above was captured at 12:00 of a Swiftplay test game: **BARON NASHOR UP (12:00)**.
+![Close-up of the bar at 12:00 in a Swiftplay test game: BARON NASHOR UP (12:00)](docs/screenshots/swiftplay-baron.png)
 
 **What:** Swiftplay now uses Swiftplay's rules: Baron at **12:00** instead of 20:00, **no Void Grubs or Rift Herald**, Dragon Soul after **2** drakes, and Elder Dragon at **15:00**. Alerts, voice lines, the bar countdown and the AI coach all follow them. The app recognizes Swiftplay from the game data or from the League client's queue (queue 480), so ranked and normal games keep the normal timers.
 

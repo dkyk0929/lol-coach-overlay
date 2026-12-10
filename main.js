@@ -164,9 +164,10 @@ function buildTrayMenu() {
       click: () => toggleControlPanel(),
     },
     {
-      label: ttsMuted ? '🔊 Unmute Voice' : '🔇 Mute Voice',
+      label: ttsMuted ? '🔊 Unmute Sound' : '🔇 Mute Sound',
       click: () => {
         ttsMuted = !ttsMuted
+        saveConfig({ soundMuted: ttsMuted })
         if (mainWindow && !mainWindow.isDestroyed())
           mainWindow.webContents.send('set-tts-muted', ttsMuted)
         if (controlPanelWindow && !controlPanelWindow.isDestroyed())
@@ -246,6 +247,7 @@ ipcMain.handle('get-overlay-state', () => getOverlayPrefs())
 
 ipcMain.handle('tts-toggle', () => {
   ttsMuted = !ttsMuted
+  saveConfig({ soundMuted: ttsMuted })
   if (mainWindow && !mainWindow.isDestroyed())
     mainWindow.webContents.send('set-tts-muted', ttsMuted)
   tray?.setContextMenu(buildTrayMenu())
@@ -368,6 +370,7 @@ ipcMain.on('bar-drag-end', (event) => {
 
 ipcMain.on('set-tts-state', (_, muted) => {
   ttsMuted = !!muted
+  saveConfig({ soundMuted: ttsMuted })   // remember mute across restarts
   if (controlPanelWindow && !controlPanelWindow.isDestroyed())
     controlPanelWindow.webContents.send('overlay-state', getOverlayPrefs())
   tray?.setContextMenu(buildTrayMenu())
@@ -717,6 +720,7 @@ function initAI(cfg) {
   geminiApiKey = cfg.geminiApiKey?.trim() || null
   aiProvider = cfg.aiProvider || 'anthropic'
   riotApiKey = SCOUT_ENABLED ? (cfg.riotApiKey?.trim() || null) : null
+  ttsMuted = cfg.soundMuted === true
   riotRegion = cfg.riotRegion || 'americas'
 }
 

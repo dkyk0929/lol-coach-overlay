@@ -238,7 +238,7 @@ function isCoachStatementRelevant(text, apiElapsedTime = 0) {
 }
 
 function setTTSMuted(muted, notify = true) {
-  ttsMuted = muted
+  ttsMuted = !!muted
   const btn = $('btn-tts')
   if (muted) {
     btn.textContent = '🔇'
@@ -256,9 +256,10 @@ let overlayPrefs = { minimapChime: true, quietClimbMode: false, clickThrough: tr
 let currentActiveDrill = null
 
 window.lolCoach.onSetTtsMuted((muted) => setTTSMuted(muted, false))
-window.lolCoach.onTestMinimapChime?.(() => playMinimapChime())
+window.lolCoach.onTestMinimapChime?.(() => playMinimapChime(true))
 function applyBarPrefs(p) {
   if (!p) return
+  if (typeof p.ttsMuted === 'boolean' && p.ttsMuted !== ttsMuted) setTTSMuted(p.ttsMuted, false)   // saved mute state from main
   overlayPrefs.minimapChime = !!p.minimapChime
   overlayPrefs.quietClimbMode = !!p.quietClimbMode
   overlayPrefs.clickThrough = p.clickThrough !== false
@@ -2054,7 +2055,8 @@ function fmtCd(s) {
 // ── Sound system ─────────────────────────────────────────────────────────────
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)()
 
-function playTone(freq, dur, vol = 0.18, type = 'sine') {
+function playTone(freq, dur, vol = 0.18, type = 'sine', force = false) {
+  if (ttsMuted && !force) return          // mute silences beeps and chimes too, not just the voice
   try {
     if (audioCtx.state === 'suspended') audioCtx.resume()
     const now = audioCtx.currentTime
@@ -2070,7 +2072,7 @@ function playTone(freq, dur, vol = 0.18, type = 'sine') {
 
 function playWarningSound() { playTone(880, 0.12); setTimeout(() => playTone(880, 0.12), 160) }
 function playUrgentSound()  { playTone(660, 0.13, 0.25); setTimeout(() => playTone(990, 0.18, 0.25), 140) }
-function playMinimapChime() { playTone(1046, 0.14, 0.22, 'triangle') }
+function playMinimapChime(force = false) { playTone(1046, 0.14, 0.22, 'triangle', force) }
 
 document.addEventListener('mousemove', () => { if (audioCtx.state === 'suspended') audioCtx.resume() }, { once: true })
 

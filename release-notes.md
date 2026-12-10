@@ -1,4 +1,6 @@
-## Rift SensAI v3.3 - New Menu, Click-Through Fix & Security Hardening
+## Rift SensAI v3.3 - New Menu, Swiftplay Timers & Security Hardening
+
+This update came from three things: a security review from a developer who looked at the repo, playtesting feedback (Swiftplay timers, the menu not coming back after a game, buttons that didn't respond while League had focus), and Battle Log Trends becoming the most used part of the app. The README explains each change and the reason for it, with screenshots.
 
 - **Swiftplay objective timers**: Swiftplay now uses its own rules: Baron at 12:00 instead of 20:00, no Void Grubs or Rift Herald, Dragon Soul after 2 drakes, and Elder Dragon at 15:00. Alerts, the bar countdown and the AI coach all follow them, so the coach no longer says Baron is coming when it is already up. Swiftplay is also recognized from the League client's queue.
 - **Grip works while League has focus**: The grip and bar buttons are now clickable during a game without alt-tabbing to the app first.

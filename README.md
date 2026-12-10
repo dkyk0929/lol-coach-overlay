@@ -3,7 +3,7 @@
 **Real-time AI coaching overlay for League of Legends.**
 Live objective timers, jungler tracking, CS and gold deltas, AI-generated coaching, in a lightweight overlay that sits on top of your game.
 
-**[Visit the site](https://dkhobby.com/lol-coach/)** · **[Download the latest release](https://github.com/dkyk0929/lol-coach-overlay/releases/latest)** · **[Release notes](release-notes.md)**
+**[Visit the site](https://dkhobby.com/lol-coach/)** · **[Download the latest release](https://github.com/dkyk0929/lol-coach-overlay/releases/latest)** · **[Release notes](release-notes.md)** · **[Riot API application](docs/riot-production-application.md)**
 
 > Not affiliated with or endorsed by Riot Games. Rift SensAI reads data from Riot's official Live Client Data API and the League Client API. It does not modify game files, inject code into the game process, or automate any gameplay.
 
@@ -13,21 +13,69 @@ Live objective timers, jungler tracking, CS and gold deltas, AI-generated coachi
 
 The screenshots below are the app's real windows, rendered with sample match data.
 
-### New in v3.2: a click-through bar you can shape
+### New in v3.3: a new menu, Swiftplay timers and safer keys
 
-The in-game bar no longer blocks your mouse: clicks pass through to the game, and only its buttons and the gold grip on the left are clickable. Drag the grip to move the bar, or click it to collapse the bar to a small tab.
+v3.3 came out of playtesting and a code review from the community. Here is what changed, and why.
 
-![The in-game bar: jungler, CS and gold, dragon count, coaching text, and the gold grip on the left](docs/screenshots/bar-full.png)
+#### A menu built around what you actually use
+![The in-game bar with the new right-side menu: a big TRENDS tile, Dashboard, Settings, AI and mute, plus quit, minimize and coffee on the edge](docs/screenshots/bar-ingame-menu.png)
 
-Choose how much the bar shows with the **Minimal** and **Voice-only** presets (or toggle each part yourself) from the SETTINGS button. The voice, speed and volume are adjustable there too.
+**What:** The right side of the bar is redesigned. A large gold **TRENDS** tile opens your habit trends in one click. **Dashboard** and **Settings** sit beside it, with **AI** and **mute** below. Quit (✕) is at the top of a thin edge column, with minimize and the coffee link under it.
 
-![Minimal bar preset: jungler and CS only](docs/screenshots/bar-minimal.png)
-![Voice-only preset: just the buttons, the voice does the talking](docs/screenshots/bar-voice-only.png)
+**Why:** Battle Log Trends has become the most useful part of the app, but it was hidden behind a small button. Its big tile now matches that. Rarely used buttons moved to the edge, and quit went to the top corner where people expect it.
+
+#### The menu folds away during a game
+![The same bar during a game with the menu folded away behind a small tab on the right edge, giving the coaching text more room](docs/screenshots/bar-ingame-menu-hidden.png)
+
+**What:** A small tab on the right edge, mirroring the gold grip on the left, folds the whole menu away. By default the menu hides when a game starts and comes back on the victory or defeat screen, even if you opened and closed it mid-game. You can turn this off in Settings.
+
+**Why:** During a game you need the timers and coaching text, not buttons. Hiding the menu gives the text more room and keeps the bar small over your game.
+
+#### Swiftplay gets its own objective timers
+The bar above was captured at 12:00 of a Swiftplay test game: **BARON NASHOR UP (12:00)**.
+
+**What:** Swiftplay now uses Swiftplay's rules: Baron at **12:00** instead of 20:00, **no Void Grubs or Rift Herald**, Dragon Soul after **2** drakes, and Elder Dragon at **15:00**. Alerts, voice lines, the bar countdown and the AI coach all follow them. The app recognizes Swiftplay from the game data or from the League client's queue (queue 480), so ranked and normal games keep the normal timers.
+
+**Why:** A tester reported that in Swiftplay, Baron was already up but the AI said it was "coming soon". The app had been using normal Summoner's Rift timings for every mode.
+
+#### Settings on one page, with opacity built in
+![Settings window on one page: climb modes, bar presets, an opacity slider, click-through, auto-hide menu, bar part toggles and voice settings](docs/screenshots/settings-window.png)
+
+**What:** Bar opacity is now a slider in Settings with a live preview, next to the new **Auto-hide menu in game** switch. The window sizes itself to fit, with no scrollbar, and its background is solid. The Ctrl+Shift+H hide hotkey was removed.
+
+**Why:** With the new menu there was no room for separate opacity and volume buttons, and Settings is where people look for them. The hotkey went because League blocks global hotkeys while the game has focus, so it rarely worked. The gold grip does the same job reliably.
+
+#### AI Coaching window fits on screen
+![AI Coaching window showing the free features, the features that need an AI key, and step-by-step key setup without a scrollbar](docs/screenshots/ai-coaching-window.png)
+
+**What:** The AI Coaching window now sizes itself to fit both the Claude and Gemini pages, so there's no scrollbar, and it's solid instead of see-through.
+
+**Why:** The setup steps were cut off and the text was hard to read over the game.
+
+#### Your API keys are encrypted, and other security fixes
+![Before and after: in v3.2 the AI key sat in config.json as plain text; in v3.3 it is stored as an encrypted enc: value that only your Windows account can decrypt](docs/screenshots/api-key-encryption.png)
+
+**What:**
+- Claude, Gemini and Riot keys are now **encrypted on your PC** with Windows account protection (Electron `safeStorage` / DPAPI). Existing keys are converted automatically the first time you open v3.3, so nobody has to re-enter them. The image above uses a fake demo key.
+- The Gemini key is now sent in a request **header** (`x-goog-api-key`) instead of the URL.
+- More of the text shown in app windows is escaped, and app windows can no longer open or navigate to other pages.
+
+**Why:** A developer who looked at the repo pointed out that an API key in a URL is bad practice and suggested a security audit. URLs can end up in logs and error reports, and a plain-text key in a config file can be copied by anything that reads your files. We ran the audit and fixed what it found. The few low-risk items left are by design: for example, the app has to accept the League client's self-signed certificate on 127.0.0.1. No user data was exposed: keys only ever went over HTTPS from your PC directly to Anthropic, Google or Riot.
+
+#### Grip and buttons work while League has focus
+**What:** The gold grip and the menu buttons are clickable during a game without alt-tabbing to the app first.
+
+**Why:** Windows stops telling a click-through window where the mouse is once the game has focus, so the bar never knew you were hovering a button. The app now tracks the cursor itself.
+
+#### Bar presets still work the same way
+Choose how much the bar shows with the **Full**, **Minimal** and **Voice-only** presets, or turn each part on or off yourself, in Settings. Click the gold grip to collapse the bar to a small tab.
+
+![Minimal preset: jungler and CS only, plus the menu](docs/screenshots/bar-minimal.png)
+![Voice-only preset: just the menu, the voice does the talking](docs/screenshots/bar-voice-only.png)
 ![Collapsed bar: a small gold tab, click to expand](docs/screenshots/bar-collapsed.png)
 
-![Settings window with bar presets, bar part toggles, click-through toggle, voice picker and hotkeys](docs/screenshots/settings-window.png)
-
-**Also in v3.2:** Swiftplay is supported (roles are filled in when the game does not report them), live text states facts instead of giving orders, and the bar is solid and readable at 100% opacity. Match Scout (F10) is paused until a Riot Production key is approved.
+#### Match Scout and the Riot API
+Match Scout (F10), which showed each player's recent champion record, is still paused. It needs a Riot **Production** API key, and the earlier setup where each user pasted a 24-hour development key isn't allowed for a public app. We've [applied to Riot for a Production key](docs/riot-production-application.md) (status: pending review). If it's approved, the key will live only on a small server we run, never inside the app, and Match Scout will come back.
 
 ### Dashboard: everything in one resizable window
 Jungler status with time since last seen, CS and gold deltas, objective countdowns, drake count, enemy AD/AP damage split, enemy Teleport count, and a scrolling alert feed that doesn't vanish like quick toasts do. Drag it anywhere, including a second monitor.
@@ -54,13 +102,15 @@ Every match saves an expanded breakdown with habit-aware AI coaching, early-to-l
 ## Features
 
 **Live in-game**
-- **Objective timers**: Dragon, Baron, Void Grubs, Rift Herald and Scuttle Crab, plus the remaining time on Baron and Elder buffs.
+- **Objective timers**: Dragon, Baron, Void Grubs, Rift Herald and Scuttle Crab, plus the remaining time on Baron and Elder buffs. Swiftplay uses its own timers.
 - **Jungler tracking**: where the enemy jungler was last seen, how long ago, and their KDA.
 - **CS, gold and wave trend**: lead or deficit against your lane opponent, with unspent-gold reminders before objectives.
 - **Enemy item and power-spike alerts**: Zhonya's, Guardian Angel, QSS and other key purchases, plus any completed major item.
 - **Fed-threat and shutdown tracking**: flags fed enemy carries and your own bounty streak.
 - **Enemy damage split and Teleport count**: AD versus AP, and how many Teleports the enemy team has.
-- **Click-through bar with presets (v3.2)**: clicks pass through the bar to the game; drag or click the gold grip to move or collapse it. Pick Full, Minimal or Voice-only, choose what the bar shows, and set your voice, speed and volume from the SETTINGS button. Swiftplay is supported.
+- **Click-through bar with presets**: clicks pass through the bar to the game; drag or click the gold grip to move or collapse it. Pick Full, Minimal or Voice-only, choose what the bar shows, and set opacity, voice, speed and volume from the SETTINGS button.
+- **Foldaway menu (v3.3)**: a TRENDS tile, Dashboard and Settings on the right; it hides during a game and comes back afterwards.
+- **Swiftplay timers (v3.3)**: Baron at 12:00, no Grubs or Herald, Soul after 2 drakes, and Elder at 15:00.
 - **Fast updates**: the game is polled every 500 ms, and alerts and voice callouts appear straight away.
 
 **Before and after the game**

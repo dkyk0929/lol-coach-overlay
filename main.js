@@ -28,7 +28,12 @@ let lcuPollInterval
 let ttsMuted = false   // synced from renderer
 let anthropicApiKey = null
 let geminiApiKey = null
-let aiProvider = 'anthropic'
+let aiProvider = 'gemini'
+// Gemini is the default (free tier). Existing users who only ever saved a Claude key stay on Claude.
+function pickProvider(cfg) {
+  if (cfg?.aiProvider) return cfg.aiProvider
+  return (cfg?.apiKey && !cfg?.geminiApiKey) ? 'anthropic' : 'gemini'
+}
 let lastAICallTime  = 0
 // Match Scout / opponent scan needs a Riot Production API key (dev keys expire daily).
 // Switched off until one is approved; flip to true to bring the feature back.
@@ -470,7 +475,7 @@ ipcMain.handle('get-ai-status', () => {
   const cfg = loadConfig()
   const hasAnthropic = !!cfg.apiKey
   const hasGemini = !!cfg.geminiApiKey
-  const activeProvider = cfg.aiProvider || 'anthropic'
+  const activeProvider = pickProvider(cfg)
   const hasKey = activeProvider === 'gemini' ? hasGemini : hasAnthropic
   return {
     hasAnthropicKey: hasAnthropic,
@@ -718,7 +723,7 @@ function saveConfig(patch) {
 function initAI(cfg) {
   anthropicApiKey = cfg.apiKey?.trim() || null
   geminiApiKey = cfg.geminiApiKey?.trim() || null
-  aiProvider = cfg.aiProvider || 'anthropic'
+  aiProvider = pickProvider(cfg)
   riotApiKey = SCOUT_ENABLED ? (cfg.riotApiKey?.trim() || null) : null
   ttsMuted = cfg.soundMuted === true
   riotRegion = cfg.riotRegion || 'americas'
@@ -771,7 +776,8 @@ function callAnthropic({ systemText, userText, maxTokens }) {
   return new Promise((resolve, reject) => {
     if (!anthropicApiKey) { resolve(null); return }
     const body = JSON.stringify({
-      model: 'claude-haiku-4-5-20251001',
+      model: 'claude-haiku-5-5',
+      thinking: { type: 'disabled' },   // short callouts: answer directly, no thinking tokens eating max_tokens
       max_tokens: maxTokens,
       system: [{ type: 'text', text: systemText, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: userText }],
@@ -785,7 +791,6 @@ function callAnthropic({ systemText, userText, maxTokens }) {
         'content-type':      'application/json',
         'x-api-key':         anthropicApiKey,
         'anthropic-version': '2023-06-01',
-        'anthropic-beta':    'prompt-caching-2024-07-31',
         'content-length':    Buffer.byteLength(body),
       },
     }, (res) => {
@@ -798,7 +803,7 @@ function callAnthropic({ systemText, userText, maxTokens }) {
             const errMsg = parsed.error?.message || `HTTP ${res.statusCode}`
             reject(new Error(errMsg))
           } else {
-            resolve(parsed.content?.[0]?.text?.trim() ?? null)
+            resolve(parsed.content?.find(b => b.type === 'text')?.text?.trim() ?? null)
           }
         }
         catch (err) { reject(new Error('Failed to parse API response: ' + err.message)) }
@@ -825,7 +830,8 @@ function callAnthropicWithSearch({ systemText, userText, maxTokens }) {
   return new Promise((resolve, reject) => {
     if (!anthropicApiKey) { resolve(null); return }
     const body = JSON.stringify({
-      model: 'claude-haiku-4-5-20251001',
+      model: 'claude-haiku-5-5',
+      thinking: { type: 'disabled' },   // short callouts: answer directly, no thinking tokens eating max_tokens
       max_tokens: maxTokens,
       system: [{ type: 'text', text: systemText }],
       tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }],
@@ -2180,7 +2186,7 @@ ipcMain.handle('get-champ-kit',    () => currentChampKit)
 
 ipcMain.handle('ai-postgame', async (event, prompt) => {
   const cfg = loadConfig()
-  const provider = cfg.aiProvider || 'anthropic'
+  const provider = pickProvider(cfg)
   const hasKey = provider === 'gemini' ? !!cfg.geminiApiKey : !!cfg.apiKey
   if (!hasKey) return null
 
@@ -2203,7 +2209,7 @@ ipcMain.handle('ai-postgame', async (event, prompt) => {
 ipcMain.handle('get-version',  () => app.getVersion())
 ipcMain.handle('has-api-key',  () => {
   const cfg = loadConfig()
-  const provider = cfg.aiProvider || 'anthropic'
+  const provider = pickProvider(cfg)
   return provider === 'gemini' ? !!cfg.geminiApiKey : !!cfg.apiKey
 })
 
@@ -2291,7 +2297,7 @@ ipcMain.handle('ai-coaching', async (event, prompt) => {
 
 ipcMain.handle('ai-game-start', async (event, prompt) => {
   const cfg = loadConfig()
-  const provider = cfg.aiProvider || 'anthropic'
+  const provider = pickProvider(cfg)
   const hasKey = provider === 'gemini' ? !!cfg.geminiApiKey : !!cfg.apiKey
   if (!hasKey) return null
 
@@ -2342,7 +2348,7 @@ ipcMain.handle('ai-game-start', async (event, prompt) => {
 // the renderer and appended as context to every ai-coaching call afterward.
 ipcMain.handle('ai-matchup-brief', async (event, prompt) => {
   const cfg = loadConfig()
-  const provider = cfg.aiProvider || 'anthropic'
+  const provider = pickProvider(cfg)
   const hasKey = provider === 'gemini' ? !!cfg.geminiApiKey : !!cfg.apiKey
   if (!hasKey) return null
 
@@ -2360,7 +2366,7 @@ ipcMain.handle('ai-matchup-brief', async (event, prompt) => {
 
 ipcMain.handle('ai-champ-select', async (event, prompt) => {
   const cfg = loadConfig()
-  const provider = cfg.aiProvider || 'anthropic'
+  const provider = pickProvider(cfg)
   const hasKey = provider === 'gemini' ? !!cfg.geminiApiKey : !!cfg.apiKey
   if (!hasKey) return null
 

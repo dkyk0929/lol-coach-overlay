@@ -15,10 +15,10 @@ const howToAnthropic = document.getElementById('how-to-anthropic')
 const howToGemini    = document.getElementById('how-to-gemini')
 
 // ── State variables ──────────────────────────────────────────────────────────
-let activeTab = 'anthropic' // 'anthropic' | 'gemini'
+let activeTab = 'gemini' // 'anthropic' | 'gemini'
 let hasAnthropicKey = false
 let hasGeminiKey = false
-let aiProvider = 'anthropic'
+let aiProvider = 'gemini'
 
 // ── Close button ──────────────────────────────────────────────────────────────
 closeBtn.addEventListener('click', () => window.aiSetup.close())
@@ -34,7 +34,7 @@ async function init() {
   const status = await window.aiSetup.getStatus()
   hasAnthropicKey = status.hasAnthropicKey
   hasGeminiKey = status.hasGeminiKey
-  aiProvider = status.aiProvider || 'anthropic'
+  aiProvider = status.aiProvider || 'gemini'
   
   // Set tab to currently active provider
   switchTab(aiProvider)

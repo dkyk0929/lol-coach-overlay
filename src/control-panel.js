@@ -10,10 +10,10 @@ async function init() {
 
 function applyState({ ttsMuted, minimapChime, quietClimbMode }) {
   if (ttsMuted) {
-    ttsBtnEl.textContent = '🔇 VOICE OFF'
+    ttsBtnEl.textContent = '🔇 SOUND OFF'
     ttsBtnEl.classList.add('muted')
   } else {
-    ttsBtnEl.textContent = '🔊 VOICE ON'
+    ttsBtnEl.textContent = '🔊 SOUND ON'
     ttsBtnEl.classList.remove('muted')
   }
   if (chimeBtnEl) {

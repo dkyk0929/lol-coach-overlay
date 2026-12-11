@@ -170,8 +170,7 @@ function buildTrayMenu() {
         saveConfig({ soundMuted: ttsMuted })
         if (mainWindow && !mainWindow.isDestroyed())
           mainWindow.webContents.send('set-tts-muted', ttsMuted)
-        if (controlPanelWindow && !controlPanelWindow.isDestroyed())
-          controlPanelWindow.webContents.send('overlay-state', { ttsMuted, moveMode })
+        broadcastOverlayPrefs()
         tray?.setContextMenu(buildTrayMenu())
       },
     },
@@ -497,6 +496,7 @@ ipcMain.handle('save-riot-api-key', async (_, key, region) => {
     // is valid, or 401/403 if the key itself is bad. Either way we learn if the key works.
     await fetchRiotAPI('/lol/match/v5/matches/by-puuid/invalid-test-puuid/ids').catch((e) => {
       if (e.message.includes('401') || e.message.includes('403')) throw new Error('Invalid or expired Riot API key')
+      if (!/HTTP (400|404)\b/.test(e.message)) throw new Error(`Could not reach Riot to check the key (${e.message})`)
     })
   } catch (err) {
     riotApiKey = originalKey
@@ -1509,7 +1509,7 @@ function createDashboardWindow() {
     saveConfig({ dashboardW: width, dashboardH: height })
   }
   dashboardWindow.on('moved', savePosition)
-  dashboardWindow.on('resize', saveSize)
+  dashboardWindow.on('resized', saveSize)   // once per resize, not every step
   dashboardWindow.on('closed', () => { dashboardWindow = null })
   dashboardWindow.webContents.once('did-finish-load', () => {
     if (lastDashboardPayload) dashboardWindow.webContents.send('dashboard-data', lastDashboardPayload)
@@ -1595,6 +1595,8 @@ function processChampSelect(session) {
     spell2:     p.spell2Id ?? 0,
   }))
 
+  // Roles from this champ select only (fresh each draft), used for our own team in Swiftplay
+  lcuAssignedByChamp = {}
   for (const m of myTeam) {
     if (m.champion && m.position) lcuAssignedByChamp[m.champion] = m.position
   }
@@ -1946,6 +1948,10 @@ const hasSmite = (p) => [p?.summonerSpells?.summonerSpellOne, p?.summonerSpells?
 function fillMissingPositions(data) {
   const players = data?.allPlayers
   if (!Array.isArray(players) || players.length < 2) return
+  // Our team = the side with the most champions from our draft (blind modes can mirror a champion)
+  const votes = {}
+  for (const p of players) if (lcuAssignedByChamp[p.championName]) votes[p.team] = (votes[p.team] || 0) + 1
+  const myTeamId = Object.keys(votes).sort((a, b) => votes[b] - votes[a])[0]
   for (const team of [...new Set(players.map(p => p.team))]) {
     const roster = players.filter(p => p.team === team)
     if (roster.every(hasRole)) continue
@@ -1953,7 +1959,7 @@ function fillMissingPositions(data) {
     const open = roster.filter(p => !hasRole(p))
     const assign = (p, role) => { p.position = role; p.positionInferred = true; taken.add(role); open.splice(open.indexOf(p), 1) }
     for (const p of [...open]) {                       // 1. LCU assignment
-      const r = lcuAssignedByChamp[p.championName]
+      const r = team === myTeamId ? lcuAssignedByChamp[p.championName] : null   // never guess enemy roles from our draft
       if (r && !taken.has(r)) assign(p, r)
     }
     for (const p of [...open]) {                       // 2. Smite carrier is the jungler
@@ -2440,15 +2446,6 @@ app.whenReady().then(() => {
     }
   })
   uIOhook.start()
-
-  const regLog = (key, ok) => console.log(`Hotkey ${key}: ${ok ? 'registered' : 'FAILED — already in use by another app/system binding'}`)
-
-  regLog('F12', globalShortcut.register('F12', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      if (mainWindow.webContents.isDevToolsOpened()) mainWindow.webContents.closeDevTools()
-      else mainWindow.webContents.openDevTools({ mode: 'detach' })
-    }
-  }))
 })
 
 app.on('will-quit', () => {

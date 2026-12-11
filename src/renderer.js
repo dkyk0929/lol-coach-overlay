@@ -450,6 +450,7 @@ function freshState() {
     csAt15: null,
     activeDrill: currentActiveDrill,
     lastMinimapChimeAt: 90,
+    shownHints: new Set(),
     jungler: {
       name: null, champion: null, level: 1,
       isDead: false, lastSeenTime: 0, lastSeenSide: null,
@@ -1254,7 +1255,7 @@ function checkEvents(events, activeName, allPlayers, myTeam) {
         if (!stale) {
           const victim  = findPlayerByName(allPlayers, ev.VictimName)
           const pos     = victim?.position ?? ''
-          const laneMap = { TOP: 'top', MID: 'mid', BOT: 'bot', UTILITY: 'bot', BOTTOM: 'bot' }
+          const laneMap = { TOP: 'top', MIDDLE: 'mid', MID: 'mid', BOT: 'bot', UTILITY: 'bot', BOTTOM: 'bot' }
           const lane    = laneMap[pos] ?? (isMeEvent(ev.VictimName, activeName, allPlayers) ? 'lane' : null)
           if (lane) {
             state.jungler.lastSeenSide = `${lane} side`
@@ -1345,25 +1346,26 @@ function checkPowerSpikes(level, prevLevel, items, prevItemCount) {
 
 // ── Wave hints ───────────────────────────────────────────────────────────────
 const WAVE_HINTS = [
-  { time: 480,  msg: "Before roaming: crash your wave so they can't free farm", done: false },
-  { time: 840,  msg: 'Slow-push = stack 2–3 waves, then shove and take a fight', done: false },
-  { time: 1080, msg: 'Crash waves before any major teamfight or objective',       done: false },
-  { time: 1380, msg: 'Keep waves crashed in enemy base when you have Baron buff', done: false },
+  { time: 480,  msg: "Before roaming: crash your wave so they can't free farm" },
+  { time: 840,  msg: 'Slow-push = stack 2–3 waves, then shove and take a fight' },
+  { time: 1080, msg: 'Crash waves before any major teamfight or objective' },
+  { time: 1380, msg: 'Keep waves crashed in enemy base when you have Baron buff' },
 ]
 
 const SUPPORT_HINTS = [
-  { time: 480,  msg: 'Objective fights incoming — vision around them matters', done: false },
-  { time: 840,  msg: 'River vision matters from here — Control Wards provide it',  done: false },
-  { time: 1080, msg: 'Roam mid when ADC shoves — look for picks with JG',      done: false },
-  { time: 1380, msg: 'Zone enemies off Baron with vision before your team engages', done: false },
+  { time: 480,  msg: 'Objective fights incoming — vision around them matters' },
+  { time: 840,  msg: 'River vision matters from here — Control Wards provide it' },
+  { time: 1080, msg: 'Roam mid when ADC shoves — look for picks with JG' },
+  { time: 1380, msg: 'Zone enemies off Baron with vision before your team engages' },
 ]
 
 function checkWaveHints(gameTime) {
   const hints = state.myPosition === 'UTILITY' ? SUPPORT_HINTS : WAVE_HINTS
   if (state.myPosition === 'JUNGLE') return
   for (const h of hints) {
-    if (!h.done && gameTime >= h.time) {
-      h.done = true
+    const key = `${state.myPosition === 'UTILITY' ? 'sup' : 'wave'}-${h.time}`
+    if (!state.shownHints.has(key) && gameTime >= h.time) {
+      state.shownHints.add(key)
       // Skip if hint is more than 60s stale — avoids coaching about the past
       if (gameTime - h.time > 60) continue
       setFocus(h.msg, false)

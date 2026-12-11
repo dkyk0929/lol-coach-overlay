@@ -1,3 +1,19 @@
+## Rift SensAI v3.3.1 - Mute Fix, Code Review Fixes & Gemini by Default
+
+Started from a YouTube comment saying the app couldn't be muted, then a full code review.
+
+- **Mute silences everything**: Mute (button, `Ctrl+M`, control panel or tray) now silences the voice, alert beeps and minimap chime, and is remembered after a restart. The Settings chime preview still plays while muted.
+- **Wave and support hints every game**: They used to show only in the first game after opening the app.
+- **Mid ganks detected**: The "JG ganked mid" alert and the jungler's last-seen side now work for mid lane.
+- **Swiftplay roles**: Role guesses use only the current champ select, and only for your own team.
+- **Crash fix**: Fixed a JavaScript error when a game ended while the previous post-game window was still open.
+- **Death tags kept**: Tag changes made while the AI analysis was loading are no longer undone.
+- **F12 removed**: A leftover developer shortcut no longer takes over F12 in other apps.
+- **Tray mute fixed**: Muting from the tray no longer errors with the control panel open, and every window stays in sync. Labels now say Sound instead of Voice.
+- **Gemini by default**: New users start on Gemini. Existing Claude users are not switched.
+- **Claude Haiku 5.5**: Claude coaching moves to the current Haiku model, which costs less per game.
+- **Smaller fixes**: The dashboard saves its size once per resize, and the Riot key check no longer reports success when Riot couldn't be reached.
+
 ## Rift SensAI v3.3 - New Menu, Swiftplay Timers & Security Hardening
 
 This update came from three things: a security review from a developer who looked at the repo, playtesting feedback (Swiftplay timers, the menu not coming back after a game, buttons that didn't respond while League had focus), and Battle Log Trends becoming the most used part of the app. The README explains each change and the reason for it, with screenshots.

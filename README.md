@@ -13,6 +13,28 @@ Live objective timers, jungler tracking, CS and gold deltas, AI-generated coachi
 
 The screenshots below are the app's real windows, rendered with sample match data.
 
+### New in v3.3.1: mute that really mutes, and a full code review
+
+v3.3.1 started with a YouTube comment saying the app couldn't be muted. Fixing that led to a full review of the code, and these are the fixes it turned up.
+
+**Sound**
+- **Mute silences everything.** The mute button (and `Ctrl+M`) now silences the voice, the alert beeps and the minimap chime, and the app remembers it after a restart. Before, mute only stopped the voice, so beeps kept playing. The control panel button and the tray menu now say **Sound** instead of Voice.
+
+**Coaching fixes**
+- **Wave and support hints show in every game.** Tips such as "crash your wave before roaming" used to appear only in the first game after you opened the app.
+- **Mid ganks are detected.** When the enemy jungler kills your mid laner, you now get the "JG ganked mid" alert and the jungler tracker updates. Riot reports the role as `MIDDLE`, and the app was only looking for `MID`.
+- **Swiftplay roles are guessed only from this game's draft.** Roles from an earlier champ select could be applied to the same champion in a later game, even on the enemy team.
+
+**Stability**
+- **No crash after your second game.** The app could show a JavaScript error when a game ended while the previous game's post-game window was still open.
+- **Death tags stay put.** If you changed a death tag in the post-game window while the AI analysis was still loading, your change could be undone when it finished.
+- **F12 is yours again.** A leftover developer shortcut made F12 open a debug window from any app while Rift SensAI was running. It's gone.
+- Saving the dashboard size no longer writes to disk dozens of times while you drag its corner.
+
+**AI**
+- **Gemini is the default for new users**, and the AI Coaching window opens on it. If you already use Claude, nothing changes for you.
+- **Claude coaching runs on Claude Haiku 5.5**, the current Haiku model, which costs much less per game than the model it replaces.
+
 ### New in v3.3: a new menu, Swiftplay timers and safer keys
 
 v3.3 came out of playtesting and a code review from the community. Here is what changed, and why.
@@ -128,14 +150,14 @@ Every match saves an expanded breakdown with habit-aware AI coaching, early-to-l
 - **ARAM and League Classic**: ARAM gets its own coaching, and tracking pauses on League Classic, where the rules differ.
 
 **Your AI, your choice**
-- Works with **Claude** or **Gemini** using your own API key. Coaching text is informational, so it describes the situation and leaves the decision to you, in line with Riot's developer policy.
+- Works with **Gemini** (the default) or **Claude** using your own API key. Coaching text is informational, so it describes the situation and leaves the decision to you, in line with Riot's developer policy.
 
 ---
 
 ## Getting started
 
 1. Download `Rift.SensAI.<version>.exe` from the [latest release](https://github.com/dkyk0929/lol-coach-overlay/releases/latest). It's a single portable file, so there's nothing to install.
-2. Run it and open the **AI Coaching** panel (✦ button) to add your Claude or Gemini API key.
+2. Run it and open the **AI Coaching** panel (✦ button) to add your Gemini or Claude API key. Gemini is the default, and the window walks you through getting a key.
 3. Start League of Legends. The overlay picks up your match automatically.
 
 > League's anti-cheat blocks hotkeys while the game has focus, so alt-tab to the app window before pressing **Ctrl+Shift+C**.

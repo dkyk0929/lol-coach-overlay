@@ -173,20 +173,20 @@ async function requestAnalysis(d) {
       el.className = ''
       el.textContent = clean
       // Persist to battle log
-      window.postGame.saveLog({ ...d, analysis: clean })
+      window.postGame.saveLog({ ...d, deathLog: currentData?.deathLog ?? d.deathLog, analysis: clean })   // keep tags clicked while AI ran
     } else {
       // No API key — show a rule-based summary
       const fallback = buildFallbackAnalysis(d)
       el.className = 'no-ai'
       el.textContent = fallback
-      window.postGame.saveLog({ ...d, analysis: fallback })
+      window.postGame.saveLog({ ...d, deathLog: currentData?.deathLog ?? d.deathLog, analysis: fallback })
     }
   } catch (err) {
     const errMsg = err.message || 'Unknown API error'
     const fallback = buildFallbackAnalysis(d, errMsg)
     el.className = 'no-ai'
     el.textContent = fallback
-    window.postGame.saveLog({ ...d, analysis: fallback })
+    window.postGame.saveLog({ ...d, deathLog: currentData?.deathLog ?? d.deathLog, analysis: fallback })
   }
 }
 

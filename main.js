@@ -105,7 +105,7 @@ function createBattleLogWindow(tab) {
   })
   battleLogWindow.loadFile(path.join(__dirname, 'src', 'battle-log.html'))
   battleLogWindow.setAlwaysOnTop(true, 'screen-saver')
-  battleLogWindow.on('closed', () => { battleLogWindow = null })
+  { const w = battleLogWindow; battleLogWindow.on('closed', () => { if (battleLogWindow === w) battleLogWindow = null }) }   // a replaced window must not clear its successor
   battleLogWindow.webContents.once('did-finish-load', () => {
     pushBattleLogData()
     if (tab === 'trends' || tab === 'matches') battleLogWindow.webContents.send('log-tab', tab)
@@ -149,7 +149,7 @@ function toggleControlPanel() {
     controlPanelWindow.show()
     controlPanelWindow.focus()
   })
-  controlPanelWindow.on('closed', () => { controlPanelWindow = null })
+  { const w = controlPanelWindow; controlPanelWindow.on('closed', () => { if (controlPanelWindow === w) controlPanelWindow = null }) }   // a replaced window must not clear its successor
 }
 
 ipcMain.on('close-control-panel', () => {
@@ -404,7 +404,7 @@ function createAiSetupWindow() {
   })
   aiSetupWindow.loadFile(path.join(__dirname, 'src', 'ai-setup.html'))
   aiSetupWindow.setAlwaysOnTop(true, 'screen-saver')
-  aiSetupWindow.on('closed', () => { aiSetupWindow = null })
+  { const w = aiSetupWindow; aiSetupWindow.on('closed', () => { if (aiSetupWindow === w) aiSetupWindow = null }) }   // a replaced window must not clear its successor
 }
 
 ipcMain.on('open-ai-setup',   () => createAiSetupWindow())
@@ -443,7 +443,7 @@ function createInfoWindow() {
   })
   infoWindow.loadFile(path.join(__dirname, 'src', 'info.html'))
   infoWindow.setAlwaysOnTop(true, 'screen-saver')
-  infoWindow.on('closed', () => { infoWindow = null })
+  { const w = infoWindow; infoWindow.on('closed', () => { if (infoWindow === w) infoWindow = null }) }   // a replaced window must not clear its successor
 }
 
 ipcMain.on('open-info-window',   () => createInfoWindow())
@@ -594,7 +594,7 @@ function createRecentGamesWindow() {
   })
   recentGamesWindow.loadFile(path.join(__dirname, 'src', 'recent-games.html'))
   recentGamesWindow.setAlwaysOnTop(true, 'screen-saver')
-  recentGamesWindow.on('closed', () => { recentGamesWindow = null })
+  { const w = recentGamesWindow; recentGamesWindow.on('closed', () => { if (recentGamesWindow === w) recentGamesWindow = null }) }   // a replaced window must not clear its successor
   recentGamesWindow.webContents.once('did-finish-load', () => {
     recentGamesWindow.webContents.send('recent-data', loadHistory().slice(0, 10))
   })
@@ -1388,7 +1388,7 @@ function createChampSelectWindow() {
   })
   champSelectWindow.loadFile(path.join(__dirname, 'src', 'champ-select.html'))
   champSelectWindow.setAlwaysOnTop(true, 'screen-saver')
-  champSelectWindow.on('closed', () => { champSelectWindow = null })
+  { const w = champSelectWindow; champSelectWindow.on('closed', () => { if (champSelectWindow === w) champSelectWindow = null }) }   // a replaced window must not clear its successor
   champSelectWindow.on('moved', () => {
     if (champSelectWindow && !champSelectWindow.isDestroyed()) {
       const [x, y] = champSelectWindow.getPosition()
@@ -1439,7 +1439,7 @@ function createGameScoutWindow() {
       saveConfig({ scoutX: x, scoutY: y })
     }
   })
-  gameScoutWindow.on('closed', () => { gameScoutWindow = null })
+  { const w = gameScoutWindow; gameScoutWindow.on('closed', () => { if (gameScoutWindow === w) gameScoutWindow = null }) }   // a replaced window must not clear its successor
   gameScoutWindow.webContents.once('did-finish-load', () => {
     if (scoutPlayers.length) sendScoutData()
   })
@@ -1510,7 +1510,7 @@ function createDashboardWindow() {
   }
   dashboardWindow.on('moved', savePosition)
   dashboardWindow.on('resized', saveSize)   // once per resize, not every step
-  dashboardWindow.on('closed', () => { dashboardWindow = null })
+  { const w = dashboardWindow; dashboardWindow.on('closed', () => { if (dashboardWindow === w) dashboardWindow = null }) }   // a replaced window must not clear its successor
   dashboardWindow.webContents.once('did-finish-load', () => {
     if (lastDashboardPayload) dashboardWindow.webContents.send('dashboard-data', lastDashboardPayload)
   })
@@ -1558,12 +1558,13 @@ function createPostGameWindow(data) {
   })
   postGameWindow.loadFile(path.join(__dirname, 'src', 'post-game.html'))
   postGameWindow.setAlwaysOnTop(true, 'screen-saver')
-  postGameWindow.on('closed', () => { postGameWindow = null })
+  { const w = postGameWindow; postGameWindow.on('closed', () => { if (postGameWindow === w) postGameWindow = null }) }   // a replaced window must not clear its successor
   const drillToGrade = data?.activeDrill || selectActiveHabitDrill(loadBattleLog(), loadHistory())
   const drillResult  = evaluateHabitDrill(drillToGrade, data)
   const enrichedData = { ...data, drillResult }
-  postGameWindow.webContents.once('did-finish-load', () => {
-    postGameWindow.webContents.send('post-game-data', enrichedData)
+  const win = postGameWindow
+  win.webContents.once('did-finish-load', () => {
+    if (!win.isDestroyed()) win.webContents.send('post-game-data', enrichedData)
   })
 }
 
@@ -1737,7 +1738,7 @@ function createWindow() {
       saveConfig({ barX: x, barY: y })
     }
   })
-  mainWindow.on('closed', () => { mainWindow = null })
+  { const w = mainWindow; mainWindow.on('closed', () => { if (mainWindow === w) mainWindow = null }) }   // a replaced window must not clear its successor
 
   startPolling()
 }
@@ -1766,7 +1767,7 @@ function createNotifWindow() {
   notifWindow.loadFile(path.join(__dirname, 'src', 'notif.html'))
   notifWindow.setAlwaysOnTop(true, 'screen-saver')
   notifWindow.setIgnoreMouseEvents(true, { forward: true })
-  notifWindow.on('closed', () => { notifWindow = null })
+  { const w = notifWindow; notifWindow.on('closed', () => { if (notifWindow === w) notifWindow = null }) }   // a replaced window must not clear its successor
 }
 
 

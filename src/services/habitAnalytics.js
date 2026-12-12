@@ -12,17 +12,40 @@ function mergeMatchLogs(battleLog = [], history = []) {
   const safeHist = (Array.isArray(history) ? history : []).filter(e => !isGhostMatch(e))
 
   const usedBL = new Set()
-  const merged = safeHist.map(h => {
-    const hDate = new Date(h.date).getTime()
-    let idx = -1
-    if (h.matchId) {
-      idx = safeBL.findIndex((b, i) => !usedBL.has(i) && b.matchId && b.matchId === h.matchId)
-    }
-    if (idx === -1 && !isNaN(hDate)) {
-      idx = safeBL.findIndex((b, i) => !usedBL.has(i) && Math.abs(new Date(b.date).getTime() - hDate) < 180000)
-    }
+  const matchedIdx = new Array(safeHist.length).fill(-1)
+
+  // Pass 1: exact matchId pairing first so a fuzzy timestamp match can never steal another match's battle-log record.
+  for (let hi = 0; hi < safeHist.length; hi++) {
+    const h = safeHist[hi]
+    if (!h.matchId) continue
+    const idx = safeBL.findIndex((b, bi) => !usedBL.has(bi) && b.matchId && b.matchId === h.matchId)
     if (idx !== -1) {
       usedBL.add(idx)
+      matchedIdx[hi] = idx
+    }
+  }
+
+  // Pass 2: timestamp fallback only for legacy entries without conflicting matchIds and with matching champion.
+  for (let hi = 0; hi < safeHist.length; hi++) {
+    if (matchedIdx[hi] !== -1) continue
+    const h = safeHist[hi]
+    const hDate = new Date(h.date).getTime()
+    if (isNaN(hDate)) continue
+    const idx = safeBL.findIndex((b, bi) => {
+      if (usedBL.has(bi)) return false
+      if (h.matchId && b.matchId && h.matchId !== b.matchId) return false
+      if (h.champion && b.champion && h.champion !== b.champion) return false
+      return Math.abs(new Date(b.date).getTime() - hDate) < 180000
+    })
+    if (idx !== -1) {
+      usedBL.add(idx)
+      matchedIdx[hi] = idx
+    }
+  }
+
+  const merged = safeHist.map((h, hi) => {
+    const idx = matchedIdx[hi]
+    if (idx !== -1) {
       const b = safeBL[idx]
       return {
         ...h,
@@ -62,6 +85,7 @@ function computeHabitTrends(battleLog = [], history = [], limit = 20) {
   const deathTagCounts = {}
   for (const t of DEATH_TAGS) deathTagCounts[t] = 0
   let taggedDeathsTotal = 0
+  const deathPhases = { early: 0, mid: 0, late: 0, total: 0 }
   let srGames = 0, srDeaths = 0
 
   const champMap = {}
@@ -108,6 +132,12 @@ function computeHabitTrends(battleLog = [], history = [], limit = 20) {
       if (d.tag && deathTagCounts[d.tag] !== undefined) {
         deathTagCounts[d.tag]++
         taggedDeathsTotal++
+      }
+      if (typeof d.time === 'number' && !isNaN(d.time)) {
+        if (d.time < 600) deathPhases.early++
+        else if (d.time < 1200) deathPhases.mid++
+        else deathPhases.late++
+        deathPhases.total++
       }
     }
 
@@ -322,6 +352,8 @@ function computeHabitTrends(battleLog = [], history = [], limit = 20) {
     avgLateCspm,
     deathTags: sortedTags,
     taggedDeathsTotal,
+    deathPhases,
+    hardMatchups: computePersonalBans(battleLog, history, limit).slice(0, 3),
     champStats,
     topLeaks,
     sessionBreakdown,
@@ -735,6 +767,217 @@ function computeAutoChampPools(battleLog = [], history = [], masteryChamps = [],
   return result
 }
 
+const ROLE_LABELS = { TOP: 'Top', JUNGLE: 'JG', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Sup' }
+const normChamp = (name) => String(name || '').toLowerCase().replace(/[^a-z]/g, '')
+
+function clipText(s, max = 140) {
+  if (typeof s !== 'string') return ''
+  const t = s.replace(/\*\*?|__|`|#+\s/g, '').replace(/\s+/g, ' ').trim()
+  return t.length > max ? t.slice(0, max - 1).trimEnd() + '…' : t
+}
+
+// Deterministic fingerprint of the matches inside the Trends window so cached AI recommendations
+// stay fresh without re-querying on every window open.
+function trendsFingerprint(battleLog = [], history = [], limit = 20) {
+  const games = mergeMatchLogs(battleLog, history).slice(0, limit)
+  let wins = 0, losses = 0
+  for (const g of games) {
+    if (g.result === 'Win') wins++
+    else if (g.result === 'Lose') losses++
+  }
+  const tag = limit === Infinity ? 'all' : String(limit)
+  return `${tag}|${games.length}|${games[0]?.date || ''}|${games[games.length - 1]?.date || ''}|${wins}-${losses}`
+}
+
+// Build a focused AI prompt studying the player's habit trends, strengths, weaknesses, and champion pool
+// to recommend fresh champions that fit their playstyle and cover recurring leaks.
+// opts: { count = 3, extraExclude = [] } — use count=1 for single-card session swaps.
+function buildChampionFitRequest(battleLog = [], history = [], limit = 20, masteryChamps = [], opts = {}) {
+  const games = mergeMatchLogs(battleLog, history).slice(0, limit)
+  if (games.length < 3) return null
+
+  const count = opts.count === 1 ? 1 : 3
+  const extraExclude = Array.isArray(opts.extraExclude) ? opts.extraExclude.filter(Boolean) : []
+  const trends = computeHabitTrends(battleLog, history, limit)
+  const roleCounts = {}
+  const champDetail = {}
+
+  for (const g of games) {
+    const pos = String(g.position || '').toUpperCase()
+    if (!g.isARAM && ROLE_LABELS[pos]) roleCounts[pos] = (roleCounts[pos] || 0) + 1
+
+    const champ = g.champion || 'Unknown'
+    if (!champDetail[champ]) {
+      champDetail[champ] = { roles: {}, cspmSum: 0, cspmCount: 0 }
+    }
+    if (!g.isARAM && ROLE_LABELS[pos]) {
+      champDetail[champ].roles[pos] = (champDetail[champ].roles[pos] || 0) + 1
+    }
+    const cspm = g.cspm != null ? parseFloat(g.cspm) : (g.cs != null && g.gameTime > 300 ? g.cs / (g.gameTime / 60) : NaN)
+    if (!g.isARAM && !isNaN(cspm) && cspm > 0) {
+      champDetail[champ].cspmSum += cspm
+      champDetail[champ].cspmCount++
+    }
+  }
+
+  const sortedRoles = Object.entries(roleCounts).sort((a, b) => b[1] - a[1])
+  const primaryRole = sortedRoles[0] ? ROLE_LABELS[sortedRoles[0][0]] : 'Flex'
+  const roleSummary = sortedRoles.length
+    ? sortedRoles.map(([r, n]) => `${ROLE_LABELS[r]} ${n}`).join(', ')
+    : 'Mostly ARAM / unrecorded positions'
+
+  const poolLines = (trends.champStats || []).slice(0, 10).map(c => {
+    const d = champDetail[c.champion] || { roles: {}, cspmSum: 0, cspmCount: 0 }
+    const topPos = Object.entries(d.roles).sort((a, b) => b[1] - a[1])[0]?.[0]
+    const posStr = topPos ? ` (${ROLE_LABELS[topPos]})` : ''
+    const wrStr = c.wr != null ? `${c.wr}% WR` : 'no result'
+    const csStr = d.cspmCount > 0 ? `, ${(d.cspmSum / d.cspmCount).toFixed(1)} cs/m` : ''
+    return `- ${c.champion}${posStr}: ${c.games}g (${c.wins}W-${c.losses}L, ${wrStr}), ${c.avgK}/${c.avgD}/${c.avgA} KDA${csStr}`
+  })
+
+  // Exclude champions already heavily in the player's current rotation + any session-skipped / currently shown picks.
+  const excludedChamps = []
+  const seenExcl = new Set()
+  const addExcl = (name) => {
+    const k = normChamp(name)
+    if (!k || seenExcl.has(k)) return
+    seenExcl.add(k)
+    excludedChamps.push(name)
+  }
+  const heavy = (trends.champStats || []).filter(c => c.games >= 3).map(c => c.champion)
+  for (const c of (heavy.length ? heavy : (trends.champStats || []).slice(0, 2).map(c => c.champion))) addExcl(c)
+  for (const c of extraExclude) addExcl(c)
+
+  const leakLines = (trends.topLeaks || []).map(l => `- ${l.text}`)
+  const tagLines = (trends.deathTags || [])
+    .filter(x => x.count > 0)
+    .map(x => `${x.tag} ${Math.round((x.count / Math.max(1, trends.taggedDeathsTotal)) * 100)}% (${x.count})`)
+  const bans = computePersonalBans(battleLog, history, Math.max(20, limit === Infinity ? 100 : limit))
+
+  const statsParts = []
+  statsParts.push(`Record: ${trends.wins}W-${trends.losses}L${trends.winRate != null ? ` (${trends.winRate}% WR)` : ''} over ${trends.sampleSize} matches`)
+  if (trends.avgEarlyCspm != null && trends.avgLateCspm != null) {
+    statsParts.push(`CS/min: ${trends.avgEarlyCspm} (0-15m) -> ${trends.avgLateCspm} (15m+)`)
+  }
+  if (trends.avgGoldOnDeath != null) {
+    statsParts.push(`Avg unspent gold on death: ${trends.avgGoldOnDeath}g`)
+  }
+  if (trends.srGamesWithTelemetry > 0) {
+    statsParts.push(`Early deaths (<4m): ${trends.totalEarlyDeaths} in ${trends.earlyDeathGames}/${trends.srGamesWithTelemetry} SR games; pre-objective deaths: ${trends.preObjDeaths}`)
+  }
+
+  const userLines = [
+    `PLAYER PROFILE (${limit === Infinity ? `all ${trends.sampleSize}` : `last ${trends.sampleSize}`} matches):`,
+    statsParts.join(' | '),
+    `Roles played: ${roleSummary}`,
+    '',
+    'CHAMPION POOL & PERFORMANCE:',
+    ...poolLines,
+    '',
+    'RECURRING HABITS / LEAKS:',
+    ...(leakLines.length ? leakLines : ['- No major recurring telemetry leaks flagged yet.']),
+  ]
+  if (tagLines.length) userLines.push(`Death causes (${trends.taggedDeathsTotal} tagged): ${tagLines.join(', ')}`)
+  if (bans.length) userLines.push(`Struggles into enemies: ${bans.map(b => `${b.champion} (${b.wins}W-${b.losses}L)`).join(', ')}`)
+  if (Array.isArray(masteryChamps) && masteryChamps.length) {
+    userLines.push(`Historical mastery (for playstyle context): ${masteryChamps.slice(0, 6).join(', ')}`)
+  }
+  if (excludedChamps.length) {
+    userLines.push(`Already in rotation or skipped (do NOT recommend these): ${excludedChamps.join(', ')}`)
+  }
+  userLines.push(
+    '',
+    count === 1
+      ? 'Recommend 1 fresh League of Legends champion for their pool that is NOT in the excluded list above.'
+      : 'Study what this player is good at, what habits hold them back, and recommend 3 League of Legends champions to add to their pool.'
+  )
+
+  const systemText = count === 1 ? [
+    'You are a League of Legends coach recommending 1 replacement champion based on a player\'s match history, habits, and champion pool.',
+    'Return ONLY a valid JSON object with this exact shape (no markdown, no code fences, no extra prose):',
+    '{"picks":[{"champion":"...","role":"Top|JG|Mid|Bot|Sup","tag":"...","reason":"..."}]}',
+    'Rules:',
+    '- "picks": exactly 1 real League of Legends champion suited to their primary role(s).',
+    '- NEVER recommend any champion listed under "Already in rotation or skipped".',
+    '- "tag": 2-3 words (e.g. "Covers leak", "Safer range", "Fits style", "Easy side-farm").',
+    '- "reason": 1 concise sentence (max 130 chars) connecting their existing champions AND a specific habit/leak to why this pick fits.',
+    '- Plain text inside JSON strings: no asterisks, no markdown, no hype.',
+  ].join('\n') : [
+    'You are a League of Legends coach analyzing a player\'s match history, habits, and champion pool.',
+    'Return ONLY a valid JSON object with this exact shape (no markdown, no code fences, no extra prose):',
+    '{"strength":"...","weakness":"...","picks":[{"champion":"...","role":"Top|JG|Mid|Bot|Sup","tag":"...","reason":"..."}]}',
+    'Rules:',
+    '- "strength": 1 plain sentence (max 115 chars) naming what their champions and stats show they do well.',
+    '- "weakness": 1 plain sentence (max 115 chars) naming the main habit or leak holding them back.',
+    '- "picks": exactly 3 real League of Legends champions suited to their primary role(s).',
+    '- NEVER recommend any champion listed under "Already in rotation or skipped".',
+    '- Each pick "tag" is 2-3 words (e.g. "Covers leak", "Safer range", "Fits style", "Easy side-farm").',
+    '- Each pick "reason" is 1 concise sentence (max 130 chars) connecting their existing champions AND a specific habit/leak to why this pick fits.',
+    '- Plain text inside JSON strings: no asterisks, no markdown, no hype.',
+  ].join('\n')
+
+  return {
+    systemText,
+    userText: userLines.join('\n'),
+    maxTokens: count === 1 ? 180 : 450,
+    meta: {
+      sampleSize: trends.sampleSize,
+      primaryRole,
+      excludedChamps,
+      fingerprint: trendsFingerprint(battleLog, history, limit),
+    },
+  }
+}
+
+// Parse and sanitize the JSON returned by the AI champion-fit coach.
+// Optional validByNorm: { [normName]: OfficialDisplayName } to normalize spellings and drop hallucinated names.
+function parseChampionFitReply(raw, validByNorm = null, excludedChamps = [], maxPicks = 3) {
+  if (typeof raw !== 'string' || !raw.trim()) return null
+  const stripped = raw.replace(/```json\s*|```/gi, '').trim()
+  const start = stripped.indexOf('{')
+  const end = stripped.lastIndexOf('}')
+  if (start === -1 || end <= start) return null
+  let parsed
+  try {
+    parsed = JSON.parse(stripped.slice(start, end + 1).replace(/,\s*([}\]])/g, '$1'))
+  } catch {
+    return null
+  }
+  if (!parsed || typeof parsed !== 'object') return null
+
+  const hasCatalog = !!(validByNorm && Object.keys(validByNorm).length > 0)
+  const excludedSet = new Set((excludedChamps || []).map(normChamp).filter(Boolean))
+  const seen = new Set()
+  const picks = []
+
+  for (const item of Array.isArray(parsed.picks) ? parsed.picks : []) {
+    if (!item || typeof item !== 'object') continue
+    const rawName = clipText(item.champion, 36)
+    const key = normChamp(rawName)
+    if (!key || seen.has(key) || excludedSet.has(key)) continue
+    let champion = rawName
+    if (hasCatalog) {
+      if (!validByNorm[key]) continue
+      champion = validByNorm[key]
+    }
+    const reason = clipText(item.reason, 150)
+    if (!reason) continue
+    const rawRole = clipText(item.role, 12)
+    const role = ROLE_LABELS[rawRole.toUpperCase()] || rawRole || ''
+    const tag = clipText(item.tag, 26)
+    seen.add(key)
+    picks.push({ champion, role, tag, reason })
+    if (picks.length >= maxPicks) break
+  }
+
+  if (!picks.length) return null
+  return {
+    strength: clipText(parsed.strength, 140),
+    weakness: clipText(parsed.weakness, 140),
+    picks,
+  }
+}
+
 module.exports = {
   DEATH_TAGS,
   mergeMatchLogs,
@@ -745,4 +988,7 @@ module.exports = {
   selectActiveHabitDrill,
   evaluateHabitDrill,
   computePersonalBans,
+  trendsFingerprint,
+  buildChampionFitRequest,
+  parseChampionFitReply,
 }

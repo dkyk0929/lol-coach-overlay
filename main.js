@@ -15,6 +15,9 @@ const {
   selectActiveHabitDrill,
   evaluateHabitDrill,
   computePersonalBans,
+  trendsFingerprint,
+  buildChampionFitRequest,
+  parseChampionFitReply,
 } = require('./src/services/habitAnalytics')
 const Intel = require('./src/services/championIntel')
 
@@ -44,10 +47,42 @@ let riotRegion = 'americas'   // continent routing for match-v5: americas | euro
 
 // ── Battle log ────────────────────────────────────────────────────────────────
 const battleLogPath = path.join(app.getPath('userData'), 'battle-log.json')
+const champRecsPath = path.join(app.getPath('userData'), 'champ-recommendations.json')
 let battleLogWindow = null
+// Session-only skipped recommended champions (resets on app restart, never written to disk)
+const sessionDismissedRecs = new Map()   // normName -> displayName
+const sessionRecsByRange   = {}          // rangeKey -> in-memory rec entry with session swaps applied
 
 function loadBattleLog() {
   try { return JSON.parse(fs.readFileSync(battleLogPath, 'utf8')) } catch { return [] }
+}
+
+function loadChampRecs() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(champRecsPath, 'utf8'))
+    return raw && typeof raw === 'object' ? raw : { byRange: {} }
+  } catch { return { byRange: {} } }
+}
+
+function saveChampRecs(store) {
+  try { fs.writeFileSync(champRecsPath, JSON.stringify(store)) } catch {}
+}
+
+function hasActiveAiKey() {
+  const cfg = loadConfig()
+  const provider = pickProvider(cfg)
+  return provider === 'gemini' ? !!cfg.geminiApiKey : !!cfg.apiKey
+}
+
+function lookupChampId(name) {
+  if (!name) return null
+  const direct = nameToId[String(name).toLowerCase()]
+  if (direct) return direct
+  const norm = String(name).toLowerCase().replace(/[^a-z]/g, '')
+  for (const [k, id] of Object.entries(nameToId)) {
+    if (k.replace(/[^a-z]/g, '') === norm) return id
+  }
+  return null
 }
 
 function pushBattleLogData() {
@@ -55,11 +90,24 @@ function pushBattleLogData() {
   const battleLog = loadBattleLog()
   const history   = loadHistory()
   const range     = trendsRange()
-  const trends    = computeHabitTrends(battleLog, history, range === 'all' ? Infinity : range)
-  // Champion ids for the portraits in the champion pool (same icon source as Champ Select)
+  const limit     = range === 'all' ? Infinity : range
+  const trends    = computeHabitTrends(battleLog, history, limit)
+  const fp        = trendsFingerprint(battleLog, history, limit)
+  const recStore  = loadChampRecs()
+  const rangeKey  = String(range)
+  const champRecs = sessionRecsByRange[rangeKey] || recStore.byRange?.[rangeKey] || recStore.latest || null
+  // Champion ids for the portraits in champion pool, tough matchups, and AI recommendations
   const champIds = {}
-  for (const c of trends.champStats ?? []) { const id = nameToId[String(c.champion).toLowerCase()]; if (id) champIds[c.champion] = id }
-  battleLogWindow.webContents.send('log-data', { battleLog, history, trends, range, champIds })
+  for (const c of trends.champStats ?? [])   { const id = lookupChampId(c.champion); if (id) champIds[c.champion] = id }
+  for (const m of trends.hardMatchups ?? []) { const id = lookupChampId(m.champion); if (id) champIds[m.champion] = id }
+  for (const p of champRecs?.picks ?? [])    { const id = lookupChampId(p.champion); if (id) champIds[p.champion] = id }
+  battleLogWindow.webContents.send('log-data', {
+    battleLog, history, trends, range, champIds,
+    hasAiKey: hasActiveAiKey(),
+    trendsFingerprint: fp,
+    champRecs,
+    skippedCount: sessionDismissedRecs.size,
+  })
 }
 
 // How many recent matches the Trends tab covers: 20, 50, 100 or 'all' (everything saved).
@@ -99,7 +147,8 @@ function createBattleLogWindow(tab) {
     battleLogWindow.focus(); return
   }
   const { width: sw, height: sh } = screen.getPrimaryDisplay().workAreaSize
-  const w = 820, h = Math.min(860, Math.max(540, sh - 60))
+  const w = Math.min(1040, Math.max(760, sw - 60))
+  const h = Math.min(1040, Math.max(540, sh - 40))
   battleLogWindow = new BrowserWindow({
     width: w, height: h,
     minWidth: 660, minHeight: 480,
@@ -2196,6 +2245,21 @@ ipcMain.on('toggle-battle-log', (_, tab) => {
   else createBattleLogWindow(tab)
 })
 ipcMain.on('close-battle-log', () => { if (battleLogWindow && !battleLogWindow.isDestroyed()) battleLogWindow.close() })
+ipcMain.on('fit-battle-log-height', (_, desiredH) => {
+  if (!battleLogWindow || battleLogWindow.isDestroyed()) return
+  const want = Math.ceil(Number(desiredH) || 0)
+  if (want < 400) return
+  const bounds = battleLogWindow.getBounds()
+  const wa = screen.getDisplayMatching(bounds).workArea
+  const maxH = Math.max(480, wa.height - 32)
+  const targetH = Math.min(maxH, Math.max(520, want))
+  if (Math.abs(bounds.height - targetH) <= 2) return
+  let nextY = bounds.y
+  if (nextY + targetH > wa.y + wa.height - 12) {
+    nextY = Math.max(wa.y + 12, wa.y + Math.floor((wa.height - targetH) / 2))
+  }
+  battleLogWindow.setBounds({ x: bounds.x, y: nextY, width: bounds.width, height: targetH })
+})
 ipcMain.on('save-battle-log',  (_, entry) => saveBattleLogEntry(entry))
 ipcMain.handle('get-battle-log', () => loadBattleLog())
 ipcMain.handle('set-trends-range', (_, r) => {
@@ -2203,6 +2267,125 @@ ipcMain.handle('set-trends-range', (_, r) => {
   saveConfig({ trendsRange: range })
   pushBattleLogData()
   return range
+})
+
+function buildValidChampCatalog() {
+  const validByNorm = {}
+  for (const name of Object.values(champIdMap)) {
+    const k = String(name || '').toLowerCase().replace(/[^a-z]/g, '')
+    if (k) validByNorm[k] = name
+  }
+  return validByNorm
+}
+
+ipcMain.handle('ai-trends-recommend', async (_, forceRefresh = false) => {
+  if (!hasActiveAiKey()) return { ok: false, error: 'no-key' }
+
+  const battleLog = loadBattleLog()
+  const history   = loadHistory()
+  const range     = trendsRange()
+  const limit     = range === 'all' ? Infinity : range
+  const extraExclude = [...sessionDismissedRecs.values()]
+  const req       = buildChampionFitRequest(battleLog, history, limit, lcuTopMastery, { count: 3, extraExclude })
+  if (!req) return { ok: false, error: 'too-few-games' }
+
+  const rangeKey = String(range)
+  const store    = loadChampRecs()
+  const cached   = sessionRecsByRange[rangeKey] || store.byRange?.[rangeKey]
+  if (!forceRefresh && cached && cached.fingerprint === req.meta.fingerprint && Array.isArray(cached.picks) && cached.picks.length) {
+    const champIds = {}
+    for (const p of cached.picks) { const id = lookupChampId(p.champion); if (id) champIds[p.champion] = id }
+    return { ok: true, data: cached, champIds, fromCache: true, skippedCount: sessionDismissedRecs.size }
+  }
+
+  try {
+    const raw = await callAI({
+      systemText: req.systemText + getGameRulesText(),
+      userText: req.userText,
+      maxTokens: req.maxTokens,
+    })
+    const parsed = parseChampionFitReply(raw, buildValidChampCatalog(), req.meta.excludedChamps, 3)
+    if (!parsed) return { ok: false, error: 'parse-failed' }
+
+    const entry = {
+      ...parsed,
+      range,
+      sampleSize: req.meta.sampleSize,
+      primaryRole: req.meta.primaryRole,
+      fingerprint: req.meta.fingerprint,
+      generatedAt: new Date().toISOString(),
+    }
+    if (sessionDismissedRecs.size === 0) {
+      saveChampRecs({ byRange: { ...(store.byRange || {}), [rangeKey]: entry }, latest: entry })
+      delete sessionRecsByRange[rangeKey]
+    } else {
+      sessionRecsByRange[rangeKey] = entry
+    }
+    pushBattleLogData()
+    const champIds = {}
+    for (const p of entry.picks) { const id = lookupChampId(p.champion); if (id) champIds[p.champion] = id }
+    return { ok: true, data: entry, champIds, fromCache: false, skippedCount: sessionDismissedRecs.size }
+  } catch (e) {
+    console.error('AI trends recommend error:', e.message)
+    return { ok: false, error: e.message || 'request-failed' }
+  }
+})
+
+ipcMain.handle('ai-trends-swap', async (_, { champion, index } = {}) => {
+  if (!hasActiveAiKey()) return { ok: false, error: 'no-key' }
+  if (!champion || typeof index !== 'number') return { ok: false, error: 'invalid-swap' }
+
+  const norm = String(champion).toLowerCase().replace(/[^a-z]/g, '')
+  if (norm) sessionDismissedRecs.set(norm, String(champion))
+
+  const battleLog = loadBattleLog()
+  const history   = loadHistory()
+  const range     = trendsRange()
+  const limit     = range === 'all' ? Infinity : range
+  const rangeKey  = String(range)
+  const store     = loadChampRecs()
+  const current   = sessionRecsByRange[rangeKey] || store.byRange?.[rangeKey] || store.latest
+  const curPicks  = Array.isArray(current?.picks) ? [...current.picks] : []
+  const stillShown = curPicks.filter((_, i) => i !== index).map(p => p?.champion).filter(Boolean)
+  const extraExclude = [...sessionDismissedRecs.values(), ...stillShown]
+
+  const req = buildChampionFitRequest(battleLog, history, limit, lcuTopMastery, { count: 1, extraExclude })
+  if (!req) return { ok: false, error: 'too-few-games' }
+
+  try {
+    const raw = await callAI({
+      systemText: req.systemText + getGameRulesText(),
+      userText: req.userText,
+      maxTokens: req.maxTokens,
+    })
+    const parsed = parseChampionFitReply(raw, buildValidChampCatalog(), req.meta.excludedChamps, 1)
+    const replacement = parsed?.picks?.[0]
+    if (!replacement) return { ok: false, error: 'parse-failed', skippedCount: sessionDismissedRecs.size }
+
+    const nextPicks = [...curPicks]
+    if (index >= 0 && index < nextPicks.length) nextPicks[index] = replacement
+    else nextPicks.push(replacement)
+
+    const updated = {
+      ...(current || {}),
+      picks: nextPicks,
+    }
+    sessionRecsByRange[rangeKey] = updated
+    pushBattleLogData()
+    const champIds = {}
+    for (const p of nextPicks) { const id = lookupChampId(p.champion); if (id) champIds[p.champion] = id }
+    return { ok: true, data: updated, champIds, skippedCount: sessionDismissedRecs.size }
+  } catch (e) {
+    console.error('AI trends swap error:', e.message)
+    return { ok: false, error: e.message || 'request-failed', skippedCount: sessionDismissedRecs.size }
+  }
+})
+
+ipcMain.handle('ai-trends-reset-skipped', () => {
+  sessionDismissedRecs.clear()
+  for (const k of Object.keys(sessionRecsByRange)) delete sessionRecsByRange[k]
+  pushBattleLogData()
+  return { ok: true }
 })
 
 ipcMain.handle('update-death-tags', (_, { matchId, deathLog }) => {
@@ -2245,6 +2428,7 @@ ipcMain.handle('delete-log-entry', (_, date) => {
 ipcMain.handle('clear-all-logs', () => {
   try { fs.writeFileSync(battleLogPath, JSON.stringify([])) } catch {}
   try { fs.writeFileSync(sessionPath,   JSON.stringify([])) } catch {}
+  try { saveChampRecs({ byRange: {} }) } catch {}
   pushBattleLogData()
 })
 

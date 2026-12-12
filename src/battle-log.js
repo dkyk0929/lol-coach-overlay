@@ -1,5 +1,8 @@
 let activeTab = 'matches'
-let latestPayload = { battleLog: [], history: [], trends: null }
+let latestPayload = { battleLog: [], history: [], trends: null, champRecs: null, hasAiKey: false, trendsFingerprint: '', skippedCount: 0 }
+let recsLoading = false
+let recsError = null
+const swappingSlots = new Map()   // slot index -> champion name being swapped out
 
 document.getElementById('btn-close').addEventListener('click', () => window.battleLog.close())
 
@@ -8,11 +11,24 @@ document.getElementById('btn-clear-all').addEventListener('click', async () => {
   await window.battleLog.clearAll()
 })
 
+function requestTrendsFit() {
+  if (activeTab !== 'trends') return
+  requestAnimationFrame(() => {
+    const header = document.getElementById('header')
+    const board = document.querySelector('#trends-view .v-board')
+    if (!board) return
+    const h = (header?.offsetHeight || 42) + board.scrollHeight + 10
+    window.battleLog.fitHeight?.(h)
+  })
+}
+document.fonts?.ready?.then(() => requestTrendsFit())
+
 function selectTab(tab) {
   activeTab = tab
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab))
   document.getElementById('log-list').classList.toggle('hidden', activeTab !== 'matches')
   document.getElementById('trends-view').classList.toggle('hidden', activeTab !== 'trends')
+  if (activeTab === 'trends') requestTrendsFit()
 }
 document.getElementById('tab-bar').addEventListener('click', (e) => {
   const btn = e.target.closest('.tab-btn')
@@ -50,17 +66,38 @@ function mergeEntries(battleLog = [], history = []) {
   const cleanBL = (battleLog || []).filter(e => !isGhostEntry(e))
   const cleanHist = (history || []).filter(e => !isGhostEntry(e))
   const usedBL = new Set()
-  const merged = cleanHist.map(h => {
-    const hDate = new Date(h.date).getTime()
-    let idx = -1
-    if (h.matchId) {
-      idx = cleanBL.findIndex((b, i) => !usedBL.has(i) && b.matchId && b.matchId === h.matchId)
-    }
-    if (idx === -1 && !isNaN(hDate)) {
-      idx = cleanBL.findIndex((b, i) => !usedBL.has(i) && Math.abs(new Date(b.date).getTime() - hDate) < 180000)
-    }
+  const matchedIdx = new Array(cleanHist.length).fill(-1)
+
+  for (let hi = 0; hi < cleanHist.length; hi++) {
+    const h = cleanHist[hi]
+    if (!h.matchId) continue
+    const idx = cleanBL.findIndex((b, bi) => !usedBL.has(bi) && b.matchId && b.matchId === h.matchId)
     if (idx !== -1) {
       usedBL.add(idx)
+      matchedIdx[hi] = idx
+    }
+  }
+
+  for (let hi = 0; hi < cleanHist.length; hi++) {
+    if (matchedIdx[hi] !== -1) continue
+    const h = cleanHist[hi]
+    const hDate = new Date(h.date).getTime()
+    if (isNaN(hDate)) continue
+    const idx = cleanBL.findIndex((b, bi) => {
+      if (usedBL.has(bi)) return false
+      if (h.matchId && b.matchId && h.matchId !== b.matchId) return false
+      if (h.champion && b.champion && h.champion !== b.champion) return false
+      return Math.abs(new Date(b.date).getTime() - hDate) < 180000
+    })
+    if (idx !== -1) {
+      usedBL.add(idx)
+      matchedIdx[hi] = idx
+    }
+  }
+
+  const merged = cleanHist.map((h, hi) => {
+    const idx = matchedIdx[hi]
+    if (idx !== -1) {
       const b = cleanBL[idx]
       return {
         ...h,
@@ -207,8 +244,21 @@ function renderTrends(t) {
   const numsHtml = nums.length ? `<div class="v-nums">${nums.slice(0, 4).map(([v, k, s]) =>
     `<div><div class="n-v nar">${escapeHtml(v)}</div><div class="n-k">${escapeHtml(k)}</div><div class="n-s">${escapeHtml(s)}</div></div>`).join('')}</div>` : ''
 
-  // ── How you die (left) + champion pool (right)
+  // ── How you die + Tough matchups (left) | Champion pool (right)
   const tags = (t.deathTags ?? []).filter(x => x.count > 0)
+  const dp = t.deathPhases
+  let phaseHtml = ''
+  if (dp && dp.total > 0) {
+    const items = [
+      ['0–10m', Math.round((dp.early / dp.total) * 100)],
+      ['10–20m', Math.round((dp.mid / dp.total) * 100)],
+      ['20m+', Math.round((dp.late / dp.total) * 100)],
+    ]
+    const maxPct = Math.max(...items.map(x => x[1]))
+    phaseHtml = `<div class="v-phases"><span class="ph-lbl">When</span>${items.map(([lbl, pct]) =>
+      `<span class="ph-item${pct === maxPct && pct > 0 ? ' top' : ''}">${lbl} <b class="nar">${pct}%</b></span>`).join('')}</div>`
+  }
+
   let deaths
   if (t.taggedDeathsTotal > 0) {
     const per = Math.max(1, Math.ceil(t.taggedDeathsTotal / 120))
@@ -218,10 +268,27 @@ function renderTrends(t) {
         const ticks = Array(Math.max(1, Math.round(x.count / per))).fill('<i></i>').join('')
         return `<div class="d-row ${i === 0 ? 'top' : ''}"><span class="d-n">${escapeHtml(x.tag)}</span><span class="d-t">${ticks}</span><span class="d-v nar">${pct}%</span></div>`
       }).join('')}
+      ${phaseHtml}
       <div class="p-foot">${per === 1 ? 'One tick per death.' : `One tick per ${per} deaths.`} Tags are editable in Post-Game.</div></div>`
   } else {
-    deaths = `<div class="v-panel"><div class="p-h">How you die</div><p class="v-empty">Deaths get tagged after each match.</p></div>`
+    deaths = `<div class="v-panel"><div class="p-h">How you die</div>${phaseHtml}<p class="v-empty">Deaths get tagged after each match.</p></div>`
   }
+
+  const hard = (t.hardMatchups ?? []).slice(0, 3)
+  const toughHtml = `<div class="v-panel v-tough">
+    <div class="p-h">Tough matchups <span>ban radar</span></div>
+    ${hard.length ? hard.map(m => {
+      const id = champIds[m.champion]
+      const pic = id ? `<img src="${PORTRAIT_BASE}/${id}.png" alt="">` : `<span class="ph">${escapeHtml(String(m.champion).slice(0, 1))}</span>`
+      const dec = m.wins + m.losses
+      const wr = dec > 0 ? Math.round((m.wins / dec) * 100) : null
+      const deathsStr = m.deathsTo > 0 ? ` · ${m.deathsTo} ${m.deathsTo === 1 ? 'death' : 'deaths'}` : ''
+      const wrCls = wr != null && wr <= 35 ? 'bad' : 'warn'
+      return `<div class="v-tm">${pic}<div class="cp-mid"><div class="nm">${escapeHtml(m.champion)}</div><div class="g">${m.wins}W–${m.losses}L${deathsStr}</div></div>
+        <div class="w nar ${wrCls}">${wr != null ? wr + '%' : '—'}</div></div>`
+    }).join('') : `<p class="v-empty">No repeat problem enemies in ${covered}.</p>`}
+  </div>`
+
   const champs = (t.champStats ?? []).slice(0, 6)
   const champsHtml = `<div class="v-panel"><div class="p-h">Champion pool <span>${covered}</span></div>
     ${champs.map(c => {
@@ -235,19 +302,158 @@ function renderTrends(t) {
     }).join('') || '<p class="v-empty">No games yet.</p>'}
     <div class="p-foot">Grey = fewer than 3 games.</div></div>`
 
-  el.innerHTML = `<div class="v-board">${head}${cards}${drillLine}${numsHtml}<div class="v-two">${deaths}${champsHtml}</div></div>`
-  el.querySelectorAll('.v-cp img').forEach(img => img.addEventListener('error', () => {
-    const ph = document.createElement('span'); ph.className = 'ph'; ph.textContent = img.closest('.v-cp')?.querySelector('.nm')?.textContent?.slice(0, 1) || '?'
+  // ── AI Recommended picks (full-width bottom band)
+  const recsHtml = renderChampionRecs(t, champIds)
+
+  el.innerHTML = `<div class="v-board">${head}${cards}${drillLine}${numsHtml}<div class="v-two"><div class="v-col">${deaths}${toughHtml}</div>${champsHtml}</div>${recsHtml}</div>`
+  el.querySelectorAll('.v-cp img, .v-tm img, .v-rec-card img').forEach(img => img.addEventListener('error', () => {
+    const ph = document.createElement('span'); ph.className = 'ph'; ph.textContent = img.closest('.v-cp, .v-tm, .v-rec-card')?.querySelector('.nm')?.textContent?.slice(0, 1) || '?'
     img.replaceWith(ph)
   }))
+  requestTrendsFit()
+}
+
+function renderChampionRecs(t, champIds) {
+  const recs = latestPayload.champRecs
+  const hasKey = !!latestPayload.hasAiKey
+  const fp = latestPayload.trendsFingerprint || ''
+  const hasPicks = !!(recs && Array.isArray(recs.picks) && recs.picks.length)
+  const isStale = hasPicks && !!fp && recs.fingerprint !== fp
+  const canRun = hasKey && (t?.sampleSize ?? 0) >= 3
+
+  const sub = hasPicks
+    ? [recs.primaryRole, isStale ? 'new games available' : `${recs.sampleSize || t.sampleSize} matches`].filter(Boolean).join(' · ')
+    : 'AI'
+
+  let btnHtml = ''
+  if (recsLoading) {
+    btnHtml = `<button class="v-ai-btn" disabled>Analyzing…</button>`
+  } else if (canRun) {
+    btnHtml = hasPicks
+      ? `<button class="v-ai-btn${isStale ? ' stale' : ''}" data-action="recs-refresh">Refresh</button>`
+      : `<button class="v-ai-btn primary" data-action="recs">Analyze pool</button>`
+  }
+
+  const errHtml = recsError ? `<div class="v-rec-err">${escapeHtml(recsError)}</div>` : ''
+
+  let bodyHtml = ''
+  if (recsLoading && !hasPicks) {
+    bodyHtml = `<p class="v-empty">Studying your habits, leaks, and champion pool…</p>`
+  } else if (hasPicks) {
+    const readBoxes = []
+    if (recs.strength) readBoxes.push(`<div class="fit-box good"><b>Good at</b><span>${escapeHtml(recs.strength)}</span></div>`)
+    if (recs.weakness) readBoxes.push(`<div class="fit-box warn"><b>Watch out</b><span>${escapeHtml(recs.weakness)}</span></div>`)
+    const readHtml = readBoxes.length ? `<div class="v-fit-read">${readBoxes.join('')}</div>` : ''
+
+    const cardsHtml = `<div class="v-rec-grid">${recs.picks.map((p, i) => {
+      if (swappingSlots.has(i)) {
+        return `<div class="v-rec-card swapping">
+          <div class="rec-swap-msg">Skipping ${escapeHtml(swappingSlots.get(i))}…<br><span>Finding another fit</span></div>
+        </div>`
+      }
+      const id = champIds[p.champion]
+      const pic = id ? `<img src="${PORTRAIT_BASE}/${id}.png" alt="">` : `<span class="ph">${escapeHtml(String(p.champion).slice(0, 1))}</span>`
+      const role = p.role ? `<span class="rec-role">${escapeHtml(p.role)}</span>` : ''
+      const tag  = p.tag  ? `<div class="rec-tag">${escapeHtml(p.tag)}</div>` : ''
+      const swappable = canRun && !recsLoading
+      return `<div class="v-rec-card${swappable ? ' swappable' : ''}"${swappable ? ` data-action="recs-swap" data-idx="${i}" data-champ="${escapeHtml(p.champion)}" title="Click to skip ${escapeHtml(p.champion)} for this session and swap in another pick"` : ''}>
+        <div class="rec-head">${pic}<div class="rec-meta"><div class="rec-top"><span class="nm">${escapeHtml(p.champion)}</span>${role}</div>${tag}</div>${swappable ? '<span class="rec-skip" aria-hidden="true">✕</span>' : ''}</div>
+        <div class="rec-why">${escapeHtml(p.reason)}</div>
+      </div>`
+    }).join('')}</div>`
+
+    const skippedCount = latestPayload.skippedCount ?? 0
+    const resetLink = skippedCount > 0
+      ? ` · <button class="v-link-btn" data-action="recs-reset">Reset skipped (${skippedCount})</button>`
+      : ''
+    const foot = isStale
+      ? `Saved from ${recs.sampleSize} matches · Click Refresh to update.${resetLink}`
+      : `Click a pick to skip it for this session.${resetLink}`
+    bodyHtml = `${readHtml}${cardsHtml}<div class="p-foot">${foot}</div>`
+  } else if (!hasKey) {
+    bodyHtml = `<p class="v-empty">Add an API key in AI Setup to study your habits and recommend picks.</p>`
+  } else if ((t?.sampleSize ?? 0) < 3) {
+    bodyHtml = `<p class="v-empty">Play at least 3 matches so AI can study your habits and suggest picks.</p>`
+  } else {
+    bodyHtml = `<p class="v-empty">Studies your leaks, strengths, and pool to suggest 3 champions that fit your style.</p>`
+  }
+
+  return `<div class="v-panel v-recs">
+    <div class="p-h"><span><b>Recommended picks</b> <em>${escapeHtml(sub)}</em></span>${btnHtml}</div>
+    ${errHtml}${bodyHtml}
+  </div>`
 }
 
 document.getElementById('trends-view').addEventListener('click', async (e) => {
   const b = e.target.closest('.v-range button')
-  if (!b || b.classList.contains('on')) return
-  const r = b.dataset.range === 'all' ? 'all' : Number(b.dataset.range)
-  e.currentTarget.querySelectorAll('.v-range button').forEach(x => x.classList.toggle('on', x === b))
-  await window.battleLog.setRange?.(r)   // main saves it and sends fresh trends for that range
+  if (b && !b.classList.contains('on')) {
+    const r = b.dataset.range === 'all' ? 'all' : Number(b.dataset.range)
+    e.currentTarget.querySelectorAll('.v-range button').forEach(x => x.classList.toggle('on', x === b))
+    await window.battleLog.setRange?.(r)   // main saves it and sends fresh trends for that range
+    return
+  }
+
+  const resetBtn = e.target.closest('.v-link-btn[data-action="recs-reset"]')
+  if (resetBtn && !recsLoading && swappingSlots.size === 0) {
+    recsError = null
+    await window.battleLog.resetSkippedRecs?.()
+    return
+  }
+
+  const swapCard = e.target.closest('.v-rec-card[data-action="recs-swap"]')
+  if (swapCard && !recsLoading) {
+    const idx = Number(swapCard.dataset.idx)
+    const champ = swapCard.dataset.champ
+    if (!champ || Number.isNaN(idx) || swappingSlots.has(idx)) return
+    swappingSlots.set(idx, champ)
+    recsError = null
+    renderTrends(latestPayload.trends)
+    try {
+      const res = await window.battleLog.swapRecommended?.({ champion: champ, index: idx })
+      swappingSlots.delete(idx)
+      if (res?.ok && res.data) {
+        latestPayload.champRecs = res.data
+        latestPayload.champIds = { ...(latestPayload.champIds || {}), ...(res.champIds || {}) }
+        if (typeof res.skippedCount === 'number') latestPayload.skippedCount = res.skippedCount
+      } else {
+        if (typeof res?.skippedCount === 'number') latestPayload.skippedCount = res.skippedCount
+        recsError = res?.error === 'parse-failed'
+          ? `Skipped ${champ}, but AI didn't return a clean replacement — click Refresh.`
+          : (res?.error || `Could not swap ${champ}.`)
+      }
+    } catch (err) {
+      swappingSlots.delete(idx)
+      recsError = err?.message || `Could not swap ${champ}.`
+    }
+    renderTrends(latestPayload.trends)
+    return
+  }
+
+  const aiBtn = e.target.closest('.v-ai-btn[data-action]')
+  if (!aiBtn || recsLoading) return
+  const forceRefresh = aiBtn.dataset.action === 'recs-refresh'
+  recsLoading = true
+  recsError = null
+  renderTrends(latestPayload.trends)
+  try {
+    const res = await window.battleLog.recommendChampions?.(forceRefresh)
+    recsLoading = false
+    if (res?.ok && res.data) {
+      latestPayload.champRecs = res.data
+      latestPayload.champIds = { ...(latestPayload.champIds || {}), ...(res.champIds || {}) }
+      if (typeof res.skippedCount === 'number') latestPayload.skippedCount = res.skippedCount
+    } else {
+      const code = res?.error
+      recsError = code === 'no-key' ? 'Add an API key in AI Setup first.'
+        : code === 'too-few-games' ? 'Play at least 3 matches first.'
+        : code === 'parse-failed' ? 'AI returned an unexpected reply — try Refresh.'
+        : (code || 'Could not load recommendations.')
+    }
+  } catch (err) {
+    recsLoading = false
+    recsError = err?.message || 'Could not load recommendations.'
+  }
+  renderTrends(latestPayload.trends)
 })
 
 function fmtTime(s) {

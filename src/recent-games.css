@@ -129,3 +129,10 @@ body {
   color: var(--text-muted);
   font-style: italic;
 }
+
+
+/* ── Box Score theme (see theme.css): readable sizes, no tracked-out caps or glows ── */
+#title { font-size: 12px; letter-spacing: 0; }
+.game-row { font-size: 13px; }
+.badge { font-size: 12px; }
+.no-games { font-size: 13px; }

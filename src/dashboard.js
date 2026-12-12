@@ -43,7 +43,7 @@ window.dashboard.onData((data) => {
 
   const drillCard = $('drill-card')
   if (drillCard && data.activeDrill?.title) {
-    $('drill-text').textContent = `🎯 DRILL: ${data.activeDrill.title}`
+    $('drill-text').textContent = `Drill: ${data.activeDrill.title}`
     drillCard.classList.remove('hidden')
   } else if (drillCard) {
     drillCard.classList.add('hidden')

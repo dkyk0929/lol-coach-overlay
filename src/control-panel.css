@@ -198,3 +198,11 @@ button {
 .btn-danger:active {
   transform: translateY(0);
 }
+
+
+/* ── Box Score theme (see theme.css): readable sizes, no tracked-out caps or glows ── */
+#title { font-size: 13px; letter-spacing: 0; }
+#hint { font-size: 12px; letter-spacing: 0; }
+button { font-size: 13px; letter-spacing: 0; }
+/* Opt-in climb mode toggles */
+.btn-toggle { font-size: 12px; }

@@ -190,7 +190,7 @@ window.cs.onUpdate(async (state) => {
 function renderHeader({ position, bans }) {
   const pos = POS_SHORT[position] ?? ''
   document.getElementById('role-label').textContent =
-    pos ? `CHAMP SELECT  ·  ROLE: ${pos}` : 'CHAMP SELECT'
+    pos ? `Champ select · ${pos.charAt(0) + pos.slice(1).toLowerCase()}` : 'Champ select'
   document.getElementById('bans-label').textContent =
     bans.length ? `Bans: ${bans.join(', ')}` : ''
 

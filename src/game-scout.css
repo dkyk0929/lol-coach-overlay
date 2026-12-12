@@ -336,3 +336,17 @@ body {
 }
 .tt-kda { color: var(--text-muted); flex-shrink: 0; }
 .tt-cs  { color: rgba(140, 150, 171, 0.6); flex-shrink: 0; }
+
+
+/* ── Box Score theme (see theme.css): readable sizes, no tracked-out caps or glows ── */
+#header-label { letter-spacing: 0; }
+.team-header { font-size: 12px; letter-spacing: 0; text-transform: none; }
+/* Position pill */
+.pos-pill { font-size: 12px; }
+.stat-line.loading { font-size: 12px; letter-spacing: 0; }
+.rank-badge { font-size: 12px; }
+.kda-line { font-size: 12px; }
+.ring-inner { font-size: 12px; }
+.ring-label { font-size: 12px; }
+.pick-label { font-size: 12px; }
+.tt-row { font-size: 12px; }

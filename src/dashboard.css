@@ -171,3 +171,7 @@ html, body {
 .feed-row.pri-urgent  .feed-msg { color: var(--red); font-weight: 700; }
 .feed-row.pri-warning .feed-msg { color: var(--gold); }
 .feed-row.pri-normal  .feed-msg { color: var(--text-primary); }
+
+
+/* ── Box Score theme (see theme.css): readable sizes, no tracked-out caps or glows ── */
+#header-label { letter-spacing: 0; }

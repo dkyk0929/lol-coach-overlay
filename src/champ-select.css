@@ -393,3 +393,28 @@ body {
   color: var(--text-muted);
   line-height: 1.35;
 }
+
+
+/* ── Box Score theme (see theme.css): readable sizes, no tracked-out caps or glows ── */
+#role-label { font-size: 12px; letter-spacing: 0; text-transform: none; }
+#ban-idea { font-size: 12px; }
+#bans-label { font-size: 12px; }
+.team-header { font-size: 12px; letter-spacing: 0; text-transform: none; }
+.champ-name { font-size: 13px; }
+.champ-name.empty { font-size: 12px; }
+/* Position pills */
+.pos-pill { font-size: 12px; }
+.spell-pill { font-size: 12px; }
+#pool-label { font-size: 12px; letter-spacing: 0; }
+.pool-chip { font-size: 12px; }
+.pool-rm { font-size: 12px; }
+#pool-input { font-size: 12px; }
+#pool-toggle-wrap { font-size: 12px; }
+#off-pool-warn { font-size: 12px; }
+#ai-label { font-size: 12px; letter-spacing: 0; }
+#ai-content { font-size: 12px; }
+.pick-card.swappable:hover::after { font-size: 12px; }
+.pick-name { font-size: 13px; }
+.pick-reason { font-size: 12px; }
+#role-label { font-family: var(--font-ui); font-variation-settings: 'wdth' 62; font-size: 15px; font-weight: 800; color: var(--ink); }
+#ai-label { font-size: 13px; font-weight: 700; color: var(--teal); }

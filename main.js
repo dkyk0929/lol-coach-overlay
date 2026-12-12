@@ -54,8 +54,18 @@ function pushBattleLogData() {
   if (!battleLogWindow || battleLogWindow.isDestroyed()) return
   const battleLog = loadBattleLog()
   const history   = loadHistory()
-  const trends    = computeHabitTrends(battleLog, history, 20)
-  battleLogWindow.webContents.send('log-data', { battleLog, history, trends })
+  const range     = trendsRange()
+  const trends    = computeHabitTrends(battleLog, history, range === 'all' ? Infinity : range)
+  // Champion ids for the portraits in the champion pool (same icon source as Champ Select)
+  const champIds = {}
+  for (const c of trends.champStats ?? []) { const id = nameToId[String(c.champion).toLowerCase()]; if (id) champIds[c.champion] = id }
+  battleLogWindow.webContents.send('log-data', { battleLog, history, trends, range, champIds })
+}
+
+// How many recent matches the Trends tab covers: 20, 50, 100 or 'all' (everything saved).
+function trendsRange() {
+  const r = loadConfig().trendsRange
+  return [20, 50, 100, 'all'].includes(r) ? r : 20
 }
 
 function saveBattleLogEntry(entry) {
@@ -2188,6 +2198,12 @@ ipcMain.on('toggle-battle-log', (_, tab) => {
 ipcMain.on('close-battle-log', () => { if (battleLogWindow && !battleLogWindow.isDestroyed()) battleLogWindow.close() })
 ipcMain.on('save-battle-log',  (_, entry) => saveBattleLogEntry(entry))
 ipcMain.handle('get-battle-log', () => loadBattleLog())
+ipcMain.handle('set-trends-range', (_, r) => {
+  const range = r === 'all' ? 'all' : [20, 50, 100].includes(Number(r)) ? Number(r) : 20
+  saveConfig({ trendsRange: range })
+  pushBattleLogData()
+  return range
+})
 
 ipcMain.handle('update-death-tags', (_, { matchId, deathLog }) => {
   if (!matchId || !Array.isArray(deathLog)) return false

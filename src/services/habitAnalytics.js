@@ -62,6 +62,7 @@ function computeHabitTrends(battleLog = [], history = [], limit = 20) {
   const deathTagCounts = {}
   for (const t of DEATH_TAGS) deathTagCounts[t] = 0
   let taggedDeathsTotal = 0
+  let srGames = 0, srDeaths = 0
 
   const champMap = {}
 
@@ -87,6 +88,8 @@ function computeHabitTrends(battleLog = [], history = [], limit = 20) {
     if (isSR && hasTelemetry) srGamesWithTelemetry++
 
     if (isSR) {
+      srGames++
+      srDeaths += g.deaths ?? 0
       const ed = g.earlyDeaths != null ? g.earlyDeaths : dLog.filter(d => (d.time ?? 999) < 240).length
       if (ed > 0) {
         totalEarlyDeaths += ed
@@ -132,6 +135,7 @@ function computeHabitTrends(battleLog = [], history = [], limit = 20) {
         games: c.games,
         wins: c.wins,
         losses: c.losses,
+        undecided: c.games - c.wins - c.losses,
         wr: dec > 0 ? Math.round((c.wins / dec) * 100) : null,
         avgK: +(c.kills / c.games).toFixed(1),
         avgD: +(c.deaths / c.games).toFixed(1),
@@ -144,55 +148,169 @@ function computeHabitTrends(battleLog = [], history = [], limit = 20) {
     .map(([tag, count]) => ({ tag, count }))
     .sort((a, b) => b.count - a.count)
 
-  // Generate up to 3 actionable recurring leak insights
-  const topLeaks = []
+  // Recurring leaks, worst first. Each one is a card on the Trends tab (label, stat, sub, tip)
+  // and a full sentence (text) for the AI's personal habit profile.
+  const leaks = []
+  // check(g): did this leak happen in game g? true / false, or null when g can't show it (e.g. ARAM for lane stats).
+  // The newest game it applies to decides the card colour: repeated = yellow, clean = teal.
+  const lastVerdict = (check) => {
+    for (const g of games) { const v = check(g); if (v !== null && v !== undefined) return { v, g } }
+    return null
+  }
+  const add = (severity, score, label, stat, sub, tip, text, check) => {
+    const last = check ? lastVerdict(check) : null
+    leaks.push({
+      severity, score, label, stat, sub, tip, text,
+      repeated: last ? last.v : null,
+      lastGame: last ? { champion: last.g.champion || null, date: last.g.date || null } : null,
+    })
+  }
+  const deathsOf = (g) => (Array.isArray(g.deathLog) ? g.deathLog : [])
+  const srOnly = (fn) => (g) => (g.isARAM ? null : fn(g))
+  const lost = (g) => (g.result === 'Lose' ? true : g.result === 'Win' ? false : null)
+  // Position of each game in its play session (3h gaps split sessions), for the LONG SESSIONS check
+  const sessionIdx = new Map()
+  {
+    const chrono = [...games].reverse()
+    let prev = null, idx = 0
+    for (const g of chrono) {
+      const ms = new Date(g.date || 0).getTime()
+      if (isNaN(ms)) continue
+      idx = prev !== null && ms - prev <= 3 * 60 * 60 * 1000 ? idx + 1 : 1
+      prev = ms
+      sessionIdx.set(g, idx)
+    }
+  }
+
   if (srGamesWithTelemetry >= 2 && earlyDeathGames > 0) {
     const pct = Math.round((earlyDeathGames / srGamesWithTelemetry) * 100)
     if (pct >= 35 || totalEarlyDeaths >= 3) {
-      topLeaks.push({
-        severity: pct >= 50 ? 'high' : 'med',
-        text: `Early deaths (<4:00) in ${earlyDeathGames}/${srGamesWithTelemetry} SR games (${totalEarlyDeaths} total) — respect level-3 jungle ganks.`,
-      })
+      add(pct >= 50 ? 'high' : 'med', pct, 'EARLY DEATHS (<4:00)', `${earlyDeathGames}/${srGamesWithTelemetry}`,
+        `${totalEarlyDeaths} deaths in ${earlyDeathGames} of ${srGamesWithTelemetry} games`, 'Respect level-3 jungle ganks.',
+        `Early deaths (<4:00) in ${earlyDeathGames}/${srGamesWithTelemetry} SR games (${totalEarlyDeaths} total) — respect level-3 jungle ganks.`,
+      srOnly(g => (g.earlyDeaths != null ? g.earlyDeaths > 0 : deathsOf(g).length ? deathsOf(g).some(d => (d.time ?? 999) < 240) : ((g.deaths ?? 1) === 0 ? false : null))))
     }
   }
   if (avgGoldOnDeath !== null && avgGoldOnDeath >= 1050 && deathGoldCount >= 3) {
-    topLeaks.push({
-      severity: avgGoldOnDeath >= 1350 ? 'high' : 'med',
-      text: `Averaging ${avgGoldOnDeath}g unspent on death (${highGoldDeaths} deaths holding 1,200g+) — look for earlier base resets.`,
-    })
+    add(avgGoldOnDeath >= 1350 ? 'high' : 'med', Math.round(avgGoldOnDeath / 20), 'GOLD ON DEATH', `${avgGoldOnDeath.toLocaleString('en-US')}g`,
+      `${highGoldDeaths} deaths holding 1,200g+`, 'Base earlier and spend it.',
+      `Averaging ${avgGoldOnDeath}g unspent on death (${highGoldDeaths} deaths holding 1,200g+) — look for earlier base resets.`,
+      g => { const d = deathsOf(g).filter(x => typeof x.pocketGold === 'number'); return d.length ? d.some(x => x.pocketGold >= 1200) : ((g.deaths ?? 0) === 0 ? false : null) })
   }
   if (avgEarlyCspm !== null && avgLateCspm !== null && earlyCspmCount >= 2 && lateCspmCount >= 2) {
     const drop = +(avgEarlyCspm - avgLateCspm).toFixed(1)
     if (drop >= 1.2) {
-      topLeaks.push({
-        severity: drop >= 2.0 ? 'high' : 'med',
-        text: `CS/min drops from ${avgEarlyCspm} (0–15m) to ${avgLateCspm} (15m+) — catch side waves between fights.`,
-      })
+      add(drop >= 2.0 ? 'high' : 'med', Math.round(drop * 25), 'CS DROP-OFF', `${avgEarlyCspm} → ${avgLateCspm}`,
+        'CS/min, 0–15m vs 15m+', 'Catch side waves between fights.',
+        `CS/min drops from ${avgEarlyCspm} (0–15m) to ${avgLateCspm} (15m+) — catch side waves between fights.`,
+      srOnly(g => { const e = parseFloat(g.earlyCspm), l = parseFloat(g.lateCspm); return isNaN(e) || isNaN(l) || !g.position || g.position === 'UTILITY' || g.position === 'JUNGLE' ? null : e - l >= 1.2 }))
     }
   }
   if (preObjDeaths >= 3 && srGamesWithTelemetry >= 2) {
-    topLeaks.push({
-      severity: 'med',
-      text: `${preObjDeaths} deaths in the 60s before an objective spawn — avoid face-checking or overextending right before Dragon/Baron.`,
-    })
+    const perGame = preObjDeaths / srGamesWithTelemetry
+    add(perGame >= 1.5 ? 'high' : 'med', Math.round(perGame * 30), 'PRE-OBJECTIVE DEATHS', String(preObjDeaths),
+      'in the 60s before a spawn', 'No face-checks before Dragon/Baron.',
+      `${preObjDeaths} deaths in the 60s before an objective spawn — avoid face-checking or overextending right before Dragon/Baron.`,
+      srOnly(g => (g.preObjDeaths != null ? g.preObjDeaths > 0 : deathsOf(g).length ? deathsOf(g).some(x => !!x.nearObj) : ((g.deaths ?? 1) === 0 ? false : null))))
+  }
+  const avgDeaths = srGames >= 3 ? +(srDeaths / srGames).toFixed(1) : null
+  if (avgDeaths !== null && avgDeaths >= 6) {
+    add(avgDeaths >= 8 ? 'high' : 'med', Math.round(avgDeaths * 8), 'DEATHS PER GAME', String(avgDeaths),
+      `across ${srGames} SR games`, 'Aim for 5 or fewer: pick fights.',
+      `Averaging ${avgDeaths} deaths per SR game over ${srGames} games — aim for 5 or fewer by picking fights more carefully.`,
+      srOnly(g => (g.deaths == null ? null : g.deaths >= 6)))
+  }
+  const TAG_TIPS = {
+    'Gank': 'Ward and track the enemy jungler.',
+    'Greedy': 'Back off once the play is done.',
+    'Bad Fight': 'Count numbers and cooldowns first.',
+    'Caught': "Don't walk into fog alone.",
+    'Outplayed': 'Respect their power spikes.',
   }
   if (taggedDeathsTotal >= 3 && sortedTags[0].count >= 2) {
     const top = sortedTags[0]
     const pct = Math.round((top.count / taggedDeathsTotal) * 100)
-    topLeaks.push({
-      severity: 'info',
-      text: `Top death cause: "${top.tag}" (${top.count}/${taggedDeathsTotal} deaths, ${pct}%).`,
-    })
+    add(pct >= 50 ? 'med' : 'info', pct, 'TOP DEATH CAUSE', `${pct}%`, `${top.count} of ${taggedDeathsTotal} deaths`,
+      TAG_TIPS[top.tag] || 'Review these deaths in Post-Game.',
+      `Top death cause: "${top.tag}" (${top.count}/${taggedDeathsTotal} deaths, ${pct}%).`,
+      g => (deathsOf(g).some(d => d.tag) ? deathsOf(g).some(d => d.tag === top.tag) : null))
   }
 
   // Same window as every other Trends stat, so the "LAST N MATCHES" header is true here too.
   const sessionBreakdown = computeSessionBreakdown(games)
+  const { block1to3: fresh, block4Plus: long, daytime: day, lateNight: night } = sessionBreakdown
+  if (long.wr !== null && fresh.wr !== null && long.wins + long.losses >= 3 && fresh.wr - long.wr >= 10) {
+    const gap = fresh.wr - long.wr
+    add(gap >= 20 ? 'high' : 'med', gap * 2, 'LONG SESSIONS', `${long.wr}% WR`,
+      `game 4+ vs ${fresh.wr}% in games 1–3`, 'Stop after 3 games or 2 losses.',
+      `Win rate falls from ${fresh.wr}% in games 1–3 to ${long.wr}% from game 4 on — end sessions earlier.`,
+      g => ((sessionIdx.get(g) ?? 0) >= 4 ? lost(g) : null))
+  }
+  if (night.wr !== null && day.wr !== null && night.wins + night.losses >= 3 && day.wr - night.wr >= 10) {
+    const gap = day.wr - night.wr
+    add(gap >= 20 ? 'high' : 'med', gap * 2, 'LATE NIGHT', `${night.wr}% WR`,
+      `11PM–6AM vs ${day.wr}% daytime`, 'Play ranked earlier in the day.',
+      `Win rate is ${night.wr}% late at night (11PM–6AM) vs ${day.wr}% in the daytime — queue ranked earlier.`,
+      g => { const h = new Date(g.date || 0).getHours(); return (h >= 23 || h < 6) ? lost(g) : null })
+  }
+  const worstChamp = champStats
+    .filter(c => c.games >= 3 && c.wr !== null && c.wr <= 35)
+    .sort((a, b) => a.wr - b.wr || b.games - a.games)[0]
+  if (worstChamp) {
+    add(worstChamp.wr <= 20 ? 'high' : 'med', 100 - worstChamp.wr, 'STRUGGLING ON', `${worstChamp.wr}%`,
+      `${worstChamp.wins}W–${worstChamp.losses}L on ${worstChamp.champion}`, 'Practice in normals or swap picks.',
+      `${worstChamp.wins}W–${worstChamp.losses}L (${worstChamp.wr}%) on ${worstChamp.champion} recently — practice it in normals or pick something else in ranked.`,
+      g => (g.champion === worstChamp.champion ? lost(g) : null))
+  }
+
+  // Words for the Trends tab: a row title, a one-sentence headline for when the leak is #1,
+  // and (for win-rate splits) the two numbers and game-by-game results that prove it.
+  const squares = (b) => [...Array(b.wins).fill('W'), ...Array(b.losses).fill('L')]
+  const TAG_WORDS = {
+    'Bad Fight': ['Taking bad fights', "fights you shouldn't have taken"],
+    'Gank':      ['Getting ganked', 'ganks'],
+    'Greedy':    ['Staying too long', 'staying in too long'],
+    'Caught':    ['Getting caught out', 'getting caught out alone'],
+    'Outplayed': ['Losing duels', 'losing straight duels'],
+  }
+  const topTag = sortedTags[0]
+  const topPct = taggedDeathsTotal ? Math.round((topTag.count / taggedDeathsTotal) * 100) : 0
+  const DESCRIBE = {
+    'EARLY DEATHS (<4:00)': () => ({ key: 'early_deaths', title: 'Dying before 4:00',
+      headline: `You die before 4:00 in ${earlyDeathGames} of ${srGamesWithTelemetry} games.` }),
+    'GOLD ON DEATH': () => ({ key: 'pocket_gold', title: 'Dying with gold in your pocket',
+      headline: `You die holding ${avgGoldOnDeath?.toLocaleString('en-US')} gold on average.` }),
+    'CS DROP-OFF': () => ({ key: 'cs_dropoff', title: 'Farming drops after 15 minutes',
+      headline: 'Your farming falls off once the laning phase ends.' }),
+    'PRE-OBJECTIVE DEATHS': () => ({ key: 'pre_obj_deaths', title: 'Dying before objectives',
+      headline: 'You keep dying right before Dragon and Baron spawn.' }),
+    'DEATHS PER GAME': () => ({ key: 'deaths_per_game', title: 'Too many deaths',
+      headline: `You're dying ${avgDeaths} times a game.` }),
+    'TOP DEATH CAUSE': () => ({ key: 'death_cause', title: (TAG_WORDS[topTag.tag] || [`Dying to ${topTag.tag}`])[0],
+      headline: `${topPct >= 50 ? 'More than half' : `${topPct}%`} of your deaths come from ${(TAG_WORDS[topTag.tag] || [, topTag.tag.toLowerCase()])[1]}.` }),
+    'LONG SESSIONS': () => ({ key: 'long_sessions', title: 'Long sessions', scope: 'session',
+      headline: `You win ${fresh.wr}% of your first three games. After that, ${long.wr < 40 ? 'you mostly lose' : `it drops to ${long.wr}%`}.`,
+      compare: { a: fresh.wr, b: long.wr, aLabel: 'Games 1–3', bLabel: 'Game 4+', aGames: squares(fresh), bGames: squares(long) } }),
+    'LATE NIGHT': () => ({ key: 'late_night', title: 'Late-night games',
+      headline: `You win ${day.wr}% in the daytime and ${night.wr}% after 11 PM.`,
+      compare: { a: day.wr, b: night.wr, aLabel: 'Daytime', bLabel: 'Late night', aGames: squares(day), bGames: squares(night) } }),
+    'STRUGGLING ON': () => ({ key: 'struggling_champ', title: `Struggling on ${worstChamp.champion}`, champion: worstChamp.champion,
+      headline: `${worstChamp.champion} isn't working right now: ${worstChamp.wins}W–${worstChamp.losses}L.` }),
+  }
+  for (const l of leaks) Object.assign(l, DESCRIBE[l.label]?.() || { key: l.label, title: l.label, headline: l.text })
+
+  const SEV_RANK = { high: 0, med: 1, info: 2 }
+  const topLeaks = leaks
+    .sort((a, b) => SEV_RANK[a.severity] - SEV_RANK[b.severity] || b.score - a.score)
+    .slice(0, 5)
+    .map(({ score, ...l }) => l)
 
   const result = {
     sampleSize: games.length,
     srGamesWithTelemetry,
     wins,
     losses,
+    undecided: games.length - wins - losses,   // remakes or games with no saved result
     winRate,
     earlyDeathGames,
     totalEarlyDeaths,
@@ -205,7 +323,7 @@ function computeHabitTrends(battleLog = [], history = [], limit = 20) {
     deathTags: sortedTags,
     taggedDeathsTotal,
     champStats,
-    topLeaks: topLeaks.slice(0, 3),
+    topLeaks,
     sessionBreakdown,
   }
   result.activeDrill = selectActiveHabitDrillFromTrends(result)

@@ -329,3 +329,72 @@ body.hide-coach #app { width: max-content; min-width: 300px; }
 body.menu-collapsed #menu { display: none !important; }
 #game-bar, #waiting-screen { padding-right: 210px; }
 body.menu-collapsed #game-bar, body.menu-collapsed #waiting-screen { padding-right: 26px; }
+
+/* ══ Box Score theme (see theme.css). The bar sits over the game: numbers big and narrow,
+   text 13-15px, everything on a solid graphite backing. ══ */
+#app { border-radius: 8px; }
+#menu { border-left: 1px solid var(--rule); gap: 5px; padding: 6px 7px; }
+#menu button {
+  font-family: var(--font-ui); font-size: 12px; font-weight: 600; letter-spacing: 0;
+  color: var(--mute); border: 1px solid var(--rule-2); border-radius: 5px; background: var(--bg-1);
+}
+#menu button:hover { color: var(--ink); border-color: #4a4a4b; background: var(--bg-2); box-shadow: none; }
+#menu #btn-log.tile {
+  width: 58px; gap: 5px; font-size: 13px; letter-spacing: 0;
+  background: var(--bg-1); border-color: var(--rule-2); color: var(--ink);
+}
+#menu #btn-log .tile-icon { width: 20px; height: 16px; fill: var(--gold); }
+#menu #btn-log:hover { background: var(--bg-2); border-color: #4a4a4b; box-shadow: none; }
+#menu-col { width: 92px; gap: 4px; }
+#menu #btn-dashboard { background: var(--bg-1); border-color: var(--rule-2); color: var(--ink); }
+#menu #btn-dashboard:hover { background: var(--bg-2); border-color: #4a4a4b; box-shadow: none; }
+#menu #btn-info:hover { color: var(--ink); }
+#menu-icons { gap: 4px; }
+#menu #btn-ai.active { color: var(--teal); border-color: rgba(0, 222, 201, 0.55); }
+#menu-win { width: 22px; gap: 4px; }
+#menu-win button { font-family: var(--font-ui); font-size: 12px; }
+#menu #btn-close { color: var(--mute); border-color: var(--rule-2); }
+#menu #btn-close:hover { color: var(--red); border-color: rgba(255, 92, 112, 0.6); background: rgba(255, 92, 112, 0.08); }
+#btn-tts.muted { color: var(--red); border-color: rgba(255, 92, 112, 0.55); background: rgba(255, 92, 112, 0.08); }
+
+/* waiting state */
+#waiting-screen { gap: 16px; padding-left: 18px; }
+.waiting-brand { gap: 0; }
+.waiting-title { font-size: 20px; font-weight: 800; color: var(--ink); letter-spacing: 0; line-height: 1.1; }
+.waiting-version { font-family: var(--font-ui); font-size: 12px; color: var(--faint); letter-spacing: 0; }
+.waiting-sub { font-family: var(--font-ui); font-size: 14px; color: var(--mute); }
+#session-pill { font-family: var(--font-ui); background: none; border: none; border-left: 2px solid var(--rule-2); border-radius: 0; padding: 2px 0 2px 12px; align-items: flex-start; gap: 2px; }
+#session-pill .sess-main { font-size: 14px; font-weight: 700; color: var(--ink); letter-spacing: 0; }
+#session-pill .sess-tip { font-size: 13px; color: var(--mute); }
+#session-pill.tilt-caution { border-color: var(--gold); background: none; }
+#session-pill.tilt-warning { border-color: var(--red); background: none; }
+#session-pill.tilt-hot { border-color: var(--green); background: none; }
+
+/* game bar */
+.bar-divider { background: var(--rule); margin: 10px 0; }
+#jg-zone { font-family: var(--font-ui); font-size: 14px; gap: 8px; padding: 0 16px; }
+#jg-threat { font-size: 12px; }
+#jg-last { font-size: 14px; font-weight: 500; color: var(--ink-2); }
+#jg-zone.jg-dead #jg-threat, #jg-zone.jg-warning #jg-threat, #jg-zone.jg-danger #jg-threat { text-shadow: none; }
+#cs-delta { font-family: var(--font-ui); font-variation-settings: 'wdth' 62; font-size: 28px; font-weight: 800; }
+#gold-diff { font-family: var(--font-ui); font-size: 13px; font-weight: 600; }
+#wave-trend { font-family: var(--font-ui); font-size: 14px; }
+#drake-zone { font-family: var(--font-ui); gap: 4px; }
+#drake-icon { font-size: 14px; }
+#ally-drakes, #enemy-drakes { font-variation-settings: 'wdth' 62; font-size: 22px; font-weight: 800; }
+#obj-countdown { font-family: var(--font-ui); font-variation-settings: 'wdth' 62; font-size: 18px; font-weight: 700; margin-left: 6px; }
+#obj-countdown.urgent { text-shadow: none; }
+#drake-zone.soul-warning #enemy-drakes { text-shadow: none; }
+#coaching-zone { padding: 6px 16px; }
+#focus-text { font-family: var(--font-ui); font-size: 15px; font-weight: 600; line-height: 1.3; }
+#allin-badge { font-family: var(--font-ui); font-size: 13px; border-left: 1px solid var(--rule); }
+#back-btn { font-family: var(--font-ui); font-size: 14px; border-color: var(--rule-2); height: 26px; }
+
+/* drag grip and menu tab: quiet graphite instead of gold gradients */
+#drag-grip { background: var(--bg-2); border-right: 1px solid var(--rule-2); }
+#drag-grip::before, #drag-grip::after { background-image: radial-gradient(circle, var(--mute) 1.5px, transparent 2px); }
+#drag-grip:hover { background: #2e2f30; }
+#drag-grip:hover::before, #drag-grip:hover::after { background-image: radial-gradient(circle, var(--ink) 1.5px, transparent 2px); }
+body.clickthrough.collapsed #drag-grip { background: var(--bg-2); }
+#ctrl-tab { background: var(--bg-1); border-left: 1px solid var(--rule-2); color: var(--mute); }
+#ctrl-tab:hover { background: var(--bg-2); color: var(--ink); }

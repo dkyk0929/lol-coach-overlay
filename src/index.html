@@ -19,12 +19,12 @@
   <!-- ── Menu (right side): Trends tile | Dashboard / Settings / AI + mute | window controls ──
        The edge tab collapses the whole menu. Opacity lives in Settings → Bar options. -->
   <div id="menu">
-    <button id="btn-log" class="tile" title="Trends: your habits across recent games (Battle Log)"><span class="tile-icon">📈</span><span>TRENDS</span></button>
+    <button id="btn-log" class="tile" title="Trends: your habits across recent games (Battle Log)"><svg class="tile-icon" viewBox="0 0 20 16" aria-hidden="true"><rect x="1" y="9" width="4" height="7" rx="1"/><rect x="8" y="5" width="4" height="11" rx="1"/><rect x="15" y="1" width="4" height="15" rx="1"/></svg><span>Trends</span></button>
     <div id="menu-col">
-      <button id="btn-dashboard" title="Open Dashboard: resizable, place it anywhere (e.g. a second monitor)">DASHBOARD</button>
-      <button id="btn-info" title="Settings: bar options, opacity, voice, presets">⚙ SETTINGS</button>
+      <button id="btn-dashboard" title="Open Dashboard: resizable, place it anywhere (e.g. a second monitor)">Dashboard</button>
+      <button id="btn-info" title="Settings: bar options, opacity, voice, presets">Settings</button>
       <div id="menu-icons">
-        <button id="btn-ai"  title="AI Coaching">✦ AI</button>
+        <button id="btn-ai"  title="AI Coaching">AI</button>
         <button id="btn-tts" title="Mute / unmute all sound (voice, beeps and chime) · Ctrl+M">🔊</button>
       </div>
     </div>
@@ -38,9 +38,8 @@
 
   <!-- ── Waiting state ── -->
   <div id="waiting-screen">
-    <span class="waiting-icon">⚔</span>
-    <div class="waiting-brand">
-      <span class="waiting-title">RIFT SENS<span class="ai-accent">AI</span></span>
+        <div class="waiting-brand">
+      <span class="waiting-title nar">Rift Sens<span class="ai-accent">AI</span></span>
       <span class="waiting-version"></span>
     </div>
     <span class="waiting-sub">Waiting for a match · Borderless Windowed</span>

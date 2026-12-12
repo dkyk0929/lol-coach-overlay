@@ -519,15 +519,15 @@ function renderSessionGuard(guard) {
   }
   if (guard.active) {
     pill.className = guard.tiltLevel && guard.tiltLevel !== 'none' ? `tilt-${guard.tiltLevel}` : ''
-    const icon = guard.tiltLevel === 'warning' ? '⚠ ' : guard.tiltLevel === 'hot' ? '🔥 ' : ''
+    const icon = ''
     const subLine = guard.tip
       ? guard.tip
-      : (guard.activeDrill?.title ? `🎯 Drill: ${guard.activeDrill.title}` : '')
+      : (guard.activeDrill?.title ? `Drill: ${guard.activeDrill.title}` : '')
     pill.innerHTML = `<span class="sess-main">${icon}${esc(guard.label)}</span>` +
       (subLine ? `<span class="sess-tip">${esc(subLine)}</span>` : '')
   } else if (guard.activeDrill?.title) {
     pill.className = ''
-    pill.innerHTML = `<span class="sess-main">🎯 NEXT DRILL</span><span class="sess-tip">${esc(guard.activeDrill.title)}</span>`
+    pill.innerHTML = `<span class="sess-main">Next drill</span><span class="sess-tip">${esc(guard.activeDrill.title)}</span>`
   }
 }
 

@@ -1,0 +1,105 @@
+/* Rift SensAI shared theme ("Box Score").
+   Loaded AFTER each window's own stylesheet, so it re-points the variables every window already
+   uses and sets the common window chrome. Rules:
+   - One type family: Archivo. Its narrow width (wdth 62) is for big numbers; normal width for text.
+   - Warm graphite, not navy. Gold = warning / happened again; teal = good / on / clean; red = bad.
+   - Nothing smaller than 12px; body text 14-15px. No all-caps monospace labels. */
+
+:root {
+  /* palette */
+  --bg-0: #111213;            /* window */
+  --bg-1: #18191a;            /* raised row / input */
+  --bg-2: #222324;            /* hover, pressed */
+  --ink: #f2f0eb;
+  --ink-2: #d8d6d0;
+  --mute: #a7a6a1;
+  --faint: #75746f;
+  --rule: #2a2a2b;
+  --rule-2: #3a3a3b;
+  --gold: #f3c66f;
+  --teal: #00dec9;
+  --red: #ff5c70;
+  --green: #6fd59a;
+
+  /* type */
+  --font-ui: 'Archivo', 'Segoe UI', system-ui, sans-serif;
+
+  /* the variables every window's own CSS already uses, re-pointed */
+  --panel-bg: rgba(17, 18, 19, 0.97);
+  --panel: rgba(17, 18, 19, 0.97);
+  --bg-dark: #111213;
+  --border-color: var(--rule);
+  --border-hover: var(--rule-2);
+  --text-primary: var(--ink);
+  --text: var(--ink);
+  --text-muted: var(--mute);
+  --muted: var(--mute);
+  --gold-glow: rgba(0, 0, 0, 0);
+  --teal-glow: rgba(0, 222, 201, 0.25);
+  --green-glow: rgba(111, 213, 154, 0.3);
+  --red-glow: rgba(255, 92, 112, 0.3);
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-ui);
+}
+
+body { font-family: var(--font-ui); font-variation-settings: 'wdth' 100; color: var(--ink); }
+.nar { font-variation-settings: 'wdth' 62; }
+
+/* Window chrome: flat graphite, hairline border, no gold top bar or glow */
+#app {
+  background: var(--panel-bg);
+  border: 1px solid #2f2f30;
+  border-top: 1px solid #3a3a3b;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55);
+  backdrop-filter: none;
+}
+#header { border-bottom: 1px solid var(--rule); }
+#title, #header-label, .win-title {
+  font-family: var(--font-ui); font-variation-settings: 'wdth' 62; font-weight: 800;
+  font-size: 15px; letter-spacing: 0.02em; color: var(--ink); text-transform: none;
+}
+#close-btn, #btn-close {
+  background: none; border: 1px solid transparent; color: var(--mute);
+  font-family: var(--font-ui); font-size: 18px; line-height: 1; padding: 2px 6px; border-radius: 4px;
+}
+#close-btn:hover, #btn-close:hover { color: var(--ink); background: var(--bg-2); border-color: transparent; }
+
+/* Section titles: sentence case, bold, not tiny caps */
+.sec-title {
+  font-family: var(--font-ui); font-size: 15px; font-weight: 700; color: var(--ink);
+  letter-spacing: 0; text-transform: none; margin: 0 0 4px;
+}
+.sec-title span { font-weight: 400; color: var(--mute); font-size: 13px; margin-left: 8px; }
+
+/* Switch-style toggle button (text stays ON / OFF / AUTO for screen readers and clarity) */
+.ui-toggle {
+  min-width: 58px; padding: 6px 10px; border-radius: 99px; cursor: pointer;
+  font-family: var(--font-ui); font-size: 13px; font-weight: 700; letter-spacing: 0.02em;
+  background: var(--bg-2); color: var(--mute); border: 1px solid var(--rule-2);
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.ui-toggle:hover { color: var(--ink); border-color: #4a4a4b; }
+.ui-toggle, .ui-toggle.active, .ui-toggle:hover { box-shadow: none; text-shadow: none; }
+.ui-toggle.active { background: rgba(0, 222, 201, 0.14); color: var(--teal); border-color: rgba(0, 222, 201, 0.55); }
+.ui-toggle:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+/* Plain buttons */
+.ui-btn {
+  font-family: var(--font-ui); font-size: 14px; font-weight: 600; color: var(--ink);
+  background: var(--bg-1); border: 1px solid var(--rule-2); border-radius: 6px; padding: 8px 12px; cursor: pointer;
+}
+.ui-btn:hover { background: var(--bg-2); }
+.ui-btn.primary { background: var(--ink); color: #111213; border-color: var(--ink); }
+.ui-btn.primary:hover { background: #ffffff; }
+
+/* Form controls */
+select, input[type="text"], input[type="password"] {
+  font-family: var(--font-ui); font-size: 14px; color: var(--ink);
+  background: var(--bg-1); border: 1px solid var(--rule-2); border-radius: 6px;
+}
+input[type="range"] { accent-color: var(--teal); }
+
+/* Scrollbars */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: var(--rule-2); border-radius: 4px; }
+::-webkit-scrollbar-track { background: transparent; }

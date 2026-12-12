@@ -16,6 +16,7 @@ const {
   evaluateHabitDrill,
   computePersonalBans,
 } = require('./src/services/habitAnalytics')
+const Intel = require('./src/services/championIntel')
 
 let mainWindow
 let notifWindow
@@ -213,6 +214,7 @@ function getOverlayPrefs() {
     voice: getVoicePrefs(cfg),
     barPreset: cfg.barPreset || 'full',
     barOpacity: Number.isFinite(cfg.barOpacity) ? cfg.barOpacity : null,
+    learningMode: learningModeSetting(cfg),
   }
 }
 
@@ -629,6 +631,7 @@ let scoutPlayers    = []   // all 10 players from showGameScout
 let scoutStats      = {}   // summonerName → { display, tier } as they resolve
 let gameWasRunning  = false  // tracks whether a game was active this session
 let currentChampKit = null   // fetched from Meraki at game start
+let intelGame = null         // { me, role, allies, enemies } for the game in progress
 let cachedGameResult = null  // 'Win' or 'Lose' — cached during polling so it survives API shutdown
 
 function buildScoutContext() {
@@ -826,7 +829,7 @@ function callAnthropic({ systemText, userText, maxTokens }) {
 // game start for a grounded matchup/itemization brief, since that call has
 // slack time (early laning) unlike the fast in-game coaching calls, which
 // must stay search-free to keep latency low.
-function callAnthropicWithSearch({ systemText, userText, maxTokens }) {
+function callAnthropicWithSearch({ systemText, userText, maxTokens, timeoutMs = 25000 }) {
   return new Promise((resolve, reject) => {
     if (!anthropicApiKey) { resolve(null); return }
     const body = JSON.stringify({
@@ -841,7 +844,7 @@ function callAnthropicWithSearch({ systemText, userText, maxTokens }) {
       hostname: 'api.anthropic.com',
       path: '/v1/messages',
       method: 'POST',
-      timeout: 25000,
+      timeout: timeoutMs,
       headers: {
         'content-type':      'application/json',
         'x-api-key':         anthropicApiKey,
@@ -871,7 +874,7 @@ function callAnthropicWithSearch({ systemText, userText, maxTokens }) {
         catch (err) { reject(new Error('Failed to parse API response: ' + err.message)) }
       })
     })
-    req.on('timeout', () => { req.destroy(); reject(new Error('Request timed out after 25 seconds')) })
+    req.on('timeout', () => { req.destroy(); reject(new Error(`Request timed out after ${Math.round(timeoutMs / 1000)} seconds`)) })
     req.on('error', (e) => reject(new Error(e.message)))
     req.write(body)
     req.end()
@@ -938,7 +941,7 @@ function callGemini({ systemText, userText, maxTokens }) {
 
 // Same as callGemini but with Google Search grounding enabled — used for the
 // one-time, web-search-grounded matchup brief (see callAnthropicWithSearch).
-function callGeminiWithSearch({ systemText, userText, maxTokens }) {
+function callGeminiWithSearch({ systemText, userText, maxTokens, timeoutMs = 25000 }) {
   return new Promise((resolve, reject) => {
     if (!geminiApiKey) { resolve(null); return }
     const body = JSON.stringify({
@@ -959,7 +962,7 @@ function callGeminiWithSearch({ systemText, userText, maxTokens }) {
       hostname: 'generativelanguage.googleapis.com',
       path: `/v1beta/models/gemini-3.5-flash-lite:generateContent`,
       method: 'POST',
-      timeout: 25000,
+      timeout: timeoutMs,
       headers: {
         'x-goog-api-key': geminiApiKey,
         'content-type': 'application/json',
@@ -976,14 +979,14 @@ function callGeminiWithSearch({ systemText, userText, maxTokens }) {
             reject(new Error(errMsg))
           } else {
             const text = parsed.candidates?.[0]?.content?.parts
-              ?.map(p => p.text).filter(Boolean).join(' ')
+              ?.filter(p => !p.thought).map(p => p.text).filter(Boolean).join(' ')
             resolve(text?.trim() || null)
           }
         }
         catch (err) { reject(new Error('Failed to parse API response: ' + err.message)) }
       })
     })
-    req.on('timeout', () => { req.destroy(); reject(new Error('Request timed out after 25 seconds')) })
+    req.on('timeout', () => { req.destroy(); reject(new Error(`Request timed out after ${Math.round(timeoutMs / 1000)} seconds`)) })
     req.on('error', (e) => reject(new Error(e.message)))
     req.write(body)
     req.end()
@@ -997,6 +1000,101 @@ function callAI({ systemText, userText, maxTokens }) {
   } else {
     return callAnthropic({ systemText, userText, maxTokens })
   }
+}
+
+// ── Champion intel: playbooks and scouting cards (see src/services/championIntel.js) ──
+// Learned on demand and saved on this PC, so the coach knows more champions the more you play.
+const intelPath = path.join(app.getPath('userData'), 'champion-intel.json')
+let intelStore = null
+const intelInFlight = new Map()   // key (playbook key or card key) -> promise of that batch
+let intelPending = []             // promises still running, for get-champ-intel's wait
+
+function loadIntelStore() {
+  if (intelStore) return intelStore
+  try { intelStore = Intel.sanitizeStore(JSON.parse(fs.readFileSync(intelPath, 'utf8'))) }
+  catch { intelStore = Intel.emptyStore() }
+  return intelStore
+}
+function saveIntelStore() {
+  try {
+    const tmp = `${intelPath}.tmp`
+    fs.writeFileSync(tmp, JSON.stringify(intelStore))
+    fs.renameSync(tmp, intelPath)
+  } catch (e) { console.error('Champion intel save failed:', e.message) }
+}
+const currentPatch = () => Intel.patchOf(ddVersion)
+
+// Search-grounded call with a plain fallback (search can time out or be unavailable on a key).
+async function callAIWithSearch({ systemText, userText, maxTokens, timeoutMs }) {
+  try {
+    const out = aiProvider === 'gemini'
+      ? await callGeminiWithSearch({ systemText, userText, maxTokens, timeoutMs })
+      : await callAnthropicWithSearch({ systemText, userText, maxTokens, timeoutMs })
+    if (out) return out
+  } catch (e) { console.log('Search call failed, retrying without search:', e.message) }
+  return callAI({ systemText, userText, maxTokens })
+}
+
+/**
+ * Make sure the playbook for `me` and a scouting card for every champion in `others` exist for this patch.
+ * Missing ones are asked for in batches (one call per 5 champions, in parallel). Safe to call repeatedly:
+ * anything already saved or already being fetched is skipped.
+ */
+function ensureIntel({ me, role, others }) {
+  const hasKey = aiProvider === 'gemini' ? !!geminiApiKey : !!anthropicApiKey
+  if (!hasKey || !me) return Promise.resolve(null)
+  const store = loadIntelStore()
+  const patch = currentPatch()
+  const missing = Intel.findMissing(store, { me, role, others }, patch)
+  if (missing.playbook && intelInFlight.has(Intel.playbookKey(me, role))) missing.playbook = null
+  missing.cards = missing.cards.filter(n => !intelInFlight.has(Intel.norm(n)))
+  const calls = Intel.planCalls(missing)
+  if (!calls.length) return Promise.resolve(null)
+
+  const run = async (call) => {
+    const req = Intel.buildRequest(call, patch)
+    const reply = await callAIWithSearch({ ...req, timeoutMs: 45000 })
+    const { store: next, added } = Intel.mergeReply(loadIntelStore(), call, reply, patch || 'unknown')
+    intelStore = next
+    if (added.playbook || added.cards.length) saveIntelStore()
+    return added
+  }
+  const batch = Promise.all(calls.map(c => run(c).catch(e => { console.error('Champion intel call failed:', e.message); return { playbook: false, cards: [] } })))
+    .then(results => {
+      const summary = {
+        playbook: results.some(r => r.playbook) ? me : null,
+        cards: results.flatMap(r => r.cards),
+        known: Intel.knownCount(loadIntelStore()),
+      }
+      console.log(`Champion intel: playbook ${summary.playbook ? 'learned' : '-'}, ${summary.cards.length} cards learned, ${summary.known} champions known`)
+      if ((summary.playbook || summary.cards.length) && mainWindow && !mainWindow.isDestroyed())
+        mainWindow.webContents.send('champ-intel-updated', summary)
+      return summary
+    })
+    .finally(() => {
+      for (const k of keys) intelInFlight.delete(k)
+      intelPending = intelPending.filter(p => p !== batch)
+    })
+  const keys = [
+    ...(missing.playbook ? [Intel.playbookKey(me, role)] : []),
+    ...missing.cards.map(n => Intel.norm(n)),
+  ]
+  for (const k of keys) intelInFlight.set(k, batch)
+  intelPending.push(batch)
+  return batch
+}
+
+/** Games on this champion (Battle Log + session history), for Learning mode's "auto" setting. */
+function gamesOnChampion(champ) {
+  const k = Intel.norm(champ)
+  const ids = new Set()
+  for (const g of [...loadBattleLog(), ...loadHistory()]) {
+    if (Intel.norm(g.champion) === k) ids.add(g.matchId || g.date)
+  }
+  return ids.size
+}
+function learningModeSetting(cfg = loadConfig()) {
+  return ['auto', 'on', 'off'].includes(cfg.learningMode) ? cfg.learningMode : 'auto'
 }
 
 // ── LCU helpers ───────────────────────────────────────────────────────────────
@@ -1637,6 +1735,12 @@ function processChampSelect(session) {
   if (key === lastCSKey) return
   lastCSKey = key
 
+  // Everyone has locked in: start learning any champion we don't know yet, so it's ready by the loading screen.
+  if (session.timer?.phase === 'FINALIZATION' && myLocked && !myLocked.startsWith('#')) {
+    const others = [...myTeam, ...theirTeam].map(p => p.champion).filter(n => n && !n.startsWith('#') && n !== myLocked)
+    ensureIntel({ me: myLocked, role: pos, others })
+  }
+
   createChampSelectWindow()
   if (champSelectWindow && !champSelectWindow.isDestroyed())
     champSelectWindow.webContents.send('cs-update', state)
@@ -1932,6 +2036,14 @@ function showGameScout(gameData) {
 
   console.log(`Scout: ${allies.length} allies, ${enemies.length} enemies (myTeam=${myTeam})`)
 
+  // Playbook + scouting cards for anything not learned in champ select (blind pick, a late swap, a new patch)
+  const meP = allies.find(p => p.isMe)
+  if (meP?.champion) {
+    const isAram = gameData.gameData?.mapNumber === 12
+    intelGame = { me: meP.champion, role: isAram ? 'ARAM' : (meP.position || 'ANY'), allies: allies.filter(p => !p.isMe).map(p => p.champion), enemies: enemies.map(p => p.champion) }
+    ensureIntel({ me: intelGame.me, role: intelGame.role, others: [...intelGame.allies, ...intelGame.enemies] })
+  }
+
   // Fetch current champion kit from Meraki (live patch data)
   const myChamp = allies.find(p => p.isMe)
   if (myChamp?.champion) {
@@ -2055,6 +2167,7 @@ function startPolling() {
       scoutPlayers    = []
       scoutStats      = {}
       currentChampKit = null
+      intelGame       = null
     } finally {
       pollInFlight = false
       scheduleNext()
@@ -2184,6 +2297,45 @@ ipcMain.handle('scout-stats', async (_, { summonerName }) => {
 ipcMain.handle('get-scout-context', () => buildScoutContext())
 ipcMain.handle('get-champ-kit',    () => currentChampKit)
 
+// Intel for the game in progress. waitMs: how long to wait for batches still being fetched (game-start plan).
+ipcMain.handle('get-champ-intel', async (_, opts = {}) => {
+  const waitMs = Math.min(Math.max(Number(opts?.waitMs) || 0, 0), 15000)
+  if (waitMs && intelPending.length) {
+    await Promise.race([Promise.allSettled(intelPending), new Promise(r => setTimeout(r, waitMs))])
+  }
+  if (!intelGame) return null
+  const store = loadIntelStore()
+  const { me, role, allies, enemies } = intelGame
+  const playbook = Intel.getPlaybook(store, me, role)
+  const cards = {}
+  for (const n of [...allies, ...enemies]) { const c = Intel.getCard(store, n); if (c) cards[Intel.norm(n)] = c }
+  const setting = learningModeSetting()
+  const games = gamesOnChampion(me)
+  const lastWithLesson = loadBattleLog().filter(g => Intel.norm(g.champion) === Intel.norm(me) && typeof g.analysis === 'string' && g.analysis.trim())
+    .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))[0]
+  return {
+    me, role,
+    // Just the parts this game needs, in store shape, so the bar can run ChampionIntel.detectMoments on it.
+    store: { version: store.version, playbooks: playbook ? { [Intel.playbookKey(me, role)]: playbook } : {}, cards },
+    promptFull:    Intel.formatForPrompt(store, { me, role, allies, enemies }, { full: true }),
+    promptCompact: Intel.formatForPrompt(store, { me, role, allies, enemies }),
+    complete: !!playbook && [...allies, ...enemies].every(n => cards[Intel.norm(n)]),
+    learning: setting === 'on' || (setting === 'auto' && games < 3),
+    learningSetting: setting,
+    gamesOnChampion: games,
+    lastLesson: lastWithLesson ? lastWithLesson.analysis.split(/(?<=[.!?])\s/).slice(0, 2).join(' ').slice(0, 300) : null,
+    known: Intel.knownCount(store),
+  }
+})
+ipcMain.handle('get-intel-stats', () => ({ known: Intel.knownCount(loadIntelStore()), learningMode: learningModeSetting() }))
+ipcMain.handle('cycle-learning-mode', () => {
+  const order = ['auto', 'on', 'off']
+  const next = order[(order.indexOf(learningModeSetting()) + 1) % order.length]
+  saveConfig({ learningMode: next })
+  broadcastOverlayPrefs()
+  return { known: Intel.knownCount(loadIntelStore()), learningMode: next }
+})
+
 ipcMain.handle('ai-postgame', async (event, prompt) => {
   const cfg = loadConfig()
   const provider = pickProvider(cfg)
@@ -2197,7 +2349,7 @@ ipcMain.handle('ai-postgame', async (event, prompt) => {
 
   try {
     return await callAI({
-      systemText: 'You are a League of Legends post-game coach. Analyze why the player won or lost based on their stats, death breakdown, and key events. If a Player Habit Profile from recent games is provided, explicitly connect this game\'s numbers or deaths to their recurring multi-game pattern when relevant. Give 3-4 specific sentences. Identify the single most important factor and one concrete thing to improve next game. Reference their champion, role, and actual numbers. No fluff. No markdown, no asterisks, no bold formatting — plain text only.' + getGameRulesText(),
+      systemText: 'You are a League of Legends post-game coach. Analyze why the player won or lost based on their stats, death breakdown, and key events. If a Player Habit Profile from recent games is provided, explicitly connect this game\'s numbers or deaths to their recurring multi-game pattern when relevant. Give 3-4 specific sentences. Identify the single most important factor and one concrete thing to improve next game. Reference their champion, role, and actual numbers. If a Champion playbook goal is given, say whether they reached it and connect it to the result in one of your sentences. No fluff. No markdown, no asterisks, no bold formatting — plain text only.' + getGameRulesText(),
       userText: fullPrompt, maxTokens: 220,
     })
   } catch (e) {
@@ -2284,13 +2436,16 @@ ipcMain.handle('ai-coaching', async (event, prompt) => {
   lastAICallTime = now
   try {
     const isARAM = prompt.includes('ARAM')
-    const systemText = isARAM
+    const isLearning = prompt.includes('LEARNING MODE: on')
+    const teach = ' LEARNING MODE: the player is still learning this champion. Use the MY CHAMPION PLAYBOOK when given: teach one idea at a time, and say WHY it works (the ability, timing or matchup behind it). Up to 2 sentences, max 65 words.'
+    const systemText = (isARAM
       ? 'You are a League of Legends coach for an ARAM game on Howling Abyss. Give 1-2 sentences of situational analysis focused on 5v5 teamfighting, skill-shot positioning, target prioritization, and item counter-builds — describe what matters about the current situation and why, and let the player decide what to do with it, rather than issuing a direct command. DO NOT mention Void Grubs, Scuttle Crab, Dragon, Baron, junglers, or roaming. NEVER recommend buying or building an item that is already listed in the player\'s inventory (\'My items\'). Name champions. No fluff, no markdown. Max 50 words.'
-      : 'You are a League of Legends in-game coach. Give 1-2 sentences of situational analysis tailored to the player\'s champion, role, and current state — describe what matters about the current situation and why (macro play, win conditions, positioning, build adjustments, objective control) and let the player decide what to do with it, rather than issuing a direct command. Analyze the enemy team composition/items to suggest counter items (e.g. Magic Resist, Anti-heal, Pen) when appropriate. NEVER recommend buying or building an item that is already listed in the player\'s inventory (\'My items\'). Be aware of game momentum (recent events). On death, analyze the killer\'s details to explain the risk for next time. Never suggest objectives or events that have already passed. Name champions. No fluff, no markdown. Max 50 words.' + getGameRulesText()
+      : 'You are a League of Legends in-game coach. Give 1-2 sentences of situational analysis tailored to the player\'s champion, role, and current state — describe what matters about the current situation and why (macro play, win conditions, positioning, build adjustments, objective control) and let the player decide what to do with it, rather than issuing a direct command. Analyze the enemy team composition/items to suggest counter items (e.g. Magic Resist, Anti-heal, Pen) when appropriate. NEVER recommend buying or building an item that is already listed in the player\'s inventory (\'My items\'). Be aware of game momentum (recent events). On death, analyze the killer\'s details to explain the risk for next time. Never suggest objectives or events that have already passed. Use the MY CHAMPION PLAYBOOK, ENEMY SCOUTING and ALLY NOTES when given: name the specific ability or power spike that matters right now. Name champions. No fluff, no markdown. Max 50 words.' + getGameRulesText())
+      + (isLearning ? teach : '')
 
     return trimToSentence(await callAI({
       systemText,
-      userText: prompt, maxTokens: 120,
+      userText: prompt, maxTokens: isLearning ? 170 : 120,
     }))
   } catch (e) { console.error('AI coaching error:', e.message); return null }
 })

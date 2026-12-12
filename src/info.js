@@ -107,6 +107,22 @@ $('bar-opacity')?.addEventListener('change', async (e) => {
 })
 
 $('toggle-autohide')?.addEventListener('click', async () => applyPrefs(await window.infoWindow.toggleAutoHideMenu()))
+
+// Learning mode (Auto / On / Off) and how many champions the coach has learned so far
+function applyIntelStats(st) {
+  if (!st) return
+  const btn = $('toggle-learning')
+  if (btn) {
+    btn.textContent = String(st.learningMode || 'auto').toUpperCase()
+    btn.classList.toggle('active', st.learningMode !== 'off')
+  }
+  const desc = $('learning-desc')
+  if (desc && Number.isFinite(st.known)) {
+    desc.textContent = `Tips that explain why, plus a goal per game. Auto = champions you've played under 3 times · knows ${st.known} champion${st.known === 1 ? '' : 's'} so far`
+  }
+}
+$('toggle-learning')?.addEventListener('click', async () => applyIntelStats(await window.infoWindow.cycleLearningMode()))
+window.infoWindow.getIntelStats?.().then(applyIntelStats).catch(() => {})
 $('toggle-clickthrough')?.addEventListener('click', async () => applyPrefs(await window.infoWindow.toggleClickThrough()))
 for (const k of ['jg', 'cs', 'drake', 'coach']) {
   $('part-' + k)?.addEventListener('click', async () => applyPrefs(await window.infoWindow.toggleBarPart(k)))

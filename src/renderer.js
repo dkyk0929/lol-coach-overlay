@@ -451,6 +451,19 @@ function freshState() {
     activeDrill: currentActiveDrill,
     lastMinimapChimeAt: 90,
     shownHints: new Set(),
+    // Champion intel (playbook + scouting cards) and what the playbook goal needs measured
+    intel: null,
+    intelCheckedAt: -999,
+    intelSnapshot: null,
+    intelSeen: new Set(),
+    intelEventIds: new Set(),
+    intelMoments: [],
+    learning: false,
+    goalShown: false,
+    level6At: null,
+    csAt10: null,
+    visionScore: null,
+    takedowns: [],
     jungler: {
       name: null, champion: null, level: 1,
       isDead: false, lastSeenTime: 0, lastSeenSide: null,
@@ -660,6 +673,7 @@ window.lolCoach.onGameData((data) => {
   updateGoldDiff(me, allPlayers)
   checkEvents(events?.Events ?? [], activeName, allPlayers, me?.team)
   checkPowerSpikes(level, prevLevel, items, state.prevItemCount)
+  trackIntel(me, allPlayers, level, items, events?.Events ?? [])
   checkEnemyPushWindow(allPlayers, me?.team, me, gameData.gameTime)
   checkEnemyKeyItems(allPlayers, me?.team, gameData.gameTime)
   checkFedThreats(allPlayers, me?.team, gameData.gameTime)
@@ -722,7 +736,7 @@ window.lolCoach.onGameData((data) => {
     if (state.justDied) {
       state.justDied = false
       requestAICoaching('death')
-    } else if (state.gameTime - state.lastAICallAt >= 45 && state.gameTime > 120) {
+    } else if (state.gameTime - state.lastAICallAt >= (state.learning ? 60 : 45) && state.gameTime > 120) {
       requestAICoaching('periodic')
     }
   }
@@ -731,6 +745,7 @@ window.lolCoach.onGameData((data) => {
       (!state.currentFocus || state.currentFocus.startsWith('Warming') || state.currentFocus.startsWith('CS on pace') || state.currentFocus.startsWith('Last hit'))) {
     setFocus(`🎯 DRILL: ${state.activeDrill.title}`, false, '#00dec9')
   }
+  showPlaybookGoal(respawn)
   if (state.justDied && respawn <= 0) state.justDied = false
 
   state.prevLevel     = level
@@ -830,7 +845,18 @@ function showPostGameRecap() {
     ? Math.round(state.deathLog.reduce((s, d) => s + (d.pocketGold ?? 0), 0) / state.deathLog.length)
     : null
 
+  const pb = myPlaybook()
+  const playbookGoal = pb?.goal ? {
+    text: pb.goal.text,
+    ...ChampionIntel.evaluateGoal(pb.goal, {
+      gameTime: state.gameTime, deaths: state.deathLog, csAt10: state.csAt10,
+      visionScore: state.visionScore, level6At: state.level6At, takedowns: state.takedowns,
+    }),
+  } : null
+
   const habitPayload = {
+    playbookGoal,
+    playbookMoments: state.intelMoments.slice(0, 8),
     matchId:        state.matchId,
     date:           matchDate,
     deathLog:       state.deathLog,
@@ -1335,12 +1361,17 @@ function checkPowerSpikes(level, prevLevel, items, prevItemCount) {
   // prevLevel=0 means this is the first data point after a state reset —
   // we don't know the real previous level so skip to avoid stale level alerts
   if (prevLevel === 0) return
-  if (prevLevel < 6  && level >= 6)  pushAlert('🔥 Level 6 — ultimate unlocked', 'power', 'urgent')
-  if (prevLevel < 11 && level >= 11) pushAlert('🔥 Level 11 — ult rank 2 power spike', 'power', 'warning')
-  if (prevLevel < 16 && level >= 16) pushAlert('🔥 Level 16 — max ult, full power', 'power', 'warning')
+  // When the champion playbook has its own note for a spike, that one speaks instead (see trackIntel)
+  const pb = myPlaybook()
+  const playbookHas = (lv) => !overlayPrefs.quietClimbMode && !!pb?.spikes.some(s => s.level === lv)
+  if (prevLevel < 6  && level >= 6  && !playbookHas(6))  pushAlert('🔥 Level 6 — ultimate unlocked', 'power', 'urgent')
+  if (prevLevel < 11 && level >= 11 && !playbookHas(11)) pushAlert('🔥 Level 11 — ult rank 2 power spike', 'power', 'warning')
+  if (prevLevel < 16 && level >= 16 && !playbookHas(16)) pushAlert('🔥 Level 16 — max ult, full power', 'power', 'warning')
   if (items.length > prevItemCount && prevItemCount > 0) {
     const item = items[items.length - 1]
-    if (item?.price >= 2500) pushAlert('🛡 Big item completed — power spike', 'power', 'normal')
+    const nBig = bigItemCount(items)
+    const itemNote = !overlayPrefs.quietClimbMode && pb?.spikes.some(s => s.item === nBig)
+    if (item?.price >= 2500 && !itemNote) pushAlert('🛡 Big item completed — power spike', 'power', 'normal')
   }
 }
 
@@ -1481,15 +1512,114 @@ function pushAlert(msg, cat, pri) {
   else if (pri === 'warning') { playWarningSound() }
 }
 
+// ── Champion intel: playbook moments, enemy spikes, ally combos ──────────────
+// Playbooks and scouting cards are learned by main.js (src/services/championIntel.js) and saved on this PC.
+const BIG_ITEM_PRICE = 2200   // completed legendary items; boots and components cost less
+const bigItemCount = (items) => (items ?? []).filter(i => (i?.price ?? 0) >= BIG_ITEM_PRICE).length
+const myPlaybook = () => (state.intel?.store ? ChampionIntel.getPlaybook(state.intel.store, state.intel.me, state.intel.role) : null)
+let pendingIntelNote = null
+
+async function refreshIntel(waitMs = 0) {
+  try {
+    const intel = await window.lolCoach.getChampIntel({ waitMs })
+    if (intel && state.running) {
+      state.intel = intel
+      state.learning = !!intel.learning
+    }
+    return intel
+  } catch { return null }
+}
+
+window.lolCoach.onChampIntelUpdated?.((s) => {
+  const parts = []
+  if (s?.playbook) parts.push(`${s.playbook} playbook`)
+  if (s?.cards?.length) parts.push(`${s.cards.length} scouting card${s.cards.length === 1 ? '' : 's'}`)
+  if (!parts.length) return
+  pendingIntelNote = `📘 Learned ${parts.join(' + ')} · knows ${s.known} champions`
+  if (state.running) refreshIntel()
+})
+
+function intelSnapshot(me, allPlayers, level, items) {
+  const players = {}
+  for (const p of allPlayers ?? []) {
+    if (!me || p === me || !p.championName) continue
+    const ally = p.team === me.team
+    const pos = String(p.position || '').toUpperCase()
+    players[p.championName] = {
+      level: p.level ?? 1,
+      bigItems: bigItemCount(p.items),
+      team: ally ? 'ally' : 'enemy',
+      lane: !ally && !!state.myPosition && state.myPosition !== 'JUNGLE' && pos === state.myPosition,
+      jungle: pos === 'JUNGLE',
+      partner: ally && ((state.myPosition === 'BOTTOM' && pos === 'UTILITY') || (state.myPosition === 'UTILITY' && pos === 'BOTTOM')),
+    }
+  }
+  return { myLevel: level, myBigItems: bigItemCount(items), players }
+}
+
+function trackIntel(me, allPlayers, level, items, events) {
+  // What the playbook goal needs measured at the end
+  if (state.level6At === null && level >= 6 && state.prevLevel > 0) state.level6At = state.gameTime
+  if (state.csAt10 === null && state.gameTime >= 600) state.csAt10 = state.cs
+  if (Number.isFinite(me?.scores?.wardScore)) state.visionScore = me.scores.wardScore
+  for (const ev of events) {
+    if (ev.EventName !== 'ChampionKill' || state.intelEventIds.has(ev.EventID)) continue
+    state.intelEventIds.add(ev.EventID)
+    if (!me || !(matchPlayer(me, ev.KillerName) || (ev.Assisters ?? []).some(a => matchPlayer(me, a)))) continue
+    const victim = findPlayerByName(allPlayers, ev.VictimName)
+    const lane = !!victim && !!state.myPosition && state.myPosition !== 'JUNGLE' && victim.position === state.myPosition
+    state.takedowns.push({ time: ev.EventTime, lane })
+  }
+
+  // Keep asking until the playbook and all 9 cards are in (they may finish during the first minutes)
+  const every = state.intel ? 20 : 10
+  if (!state.intel?.complete && state.gameTime - state.intelCheckedAt >= every) {
+    state.intelCheckedAt = state.gameTime
+    refreshIntel()
+  }
+  if (pendingIntelNote && state.gameTime > 20 && !state.gamePlanShowing) {
+    pushAlert(pendingIntelNote, 'info', 'normal')
+    pendingIntelNote = null
+  }
+
+  const snap = intelSnapshot(me, allPlayers, level, items)
+  const prev = state.intelSnapshot
+  state.intelSnapshot = snap
+  if (!state.intel?.store || !prev || state.prevLevel === 0 || overlayPrefs.quietClimbMode) return
+  for (const m of ChampionIntel.detectMoments(state.intel.store, { me: state.intel.me, role: state.intel.role }, prev, snap)) {
+    if (state.intelSeen.has(m.key)) continue
+    state.intelSeen.add(m.key)
+    pushAlert(m.msg, 'intel', m.pri)
+    speak(m.msg.replace(/^[^A-Za-z]+/, ''), m.pri === 'urgent')
+    state.intelMoments.push({ time: state.gameTime, msg: m.msg })
+  }
+}
+
+// Learning mode: show the playbook's goal for this game once early, then whenever the bar is idle.
+function showPlaybookGoal(respawn) {
+  const goal = myPlaybook()?.goal
+  if (!state.learning || !goal || respawn > 0 || overlayPrefs.quietClimbMode) return
+  if (state.gamePlanShowing || state.gameTime - state.aiMessageAt < 8 || pendingFocusHint) return
+  const idle = !state.currentFocus || /^(Warming|CS on pace|Last hit)/.test(state.currentFocus)
+  if ((!state.goalShown && state.gameTime >= 25) || (state.goalShown && idle && state.gameTime % 30 < 1)) {
+    state.goalShown = true
+    setFocus(`🎯 GOAL: ${goal.text}`, false, '#00dec9')
+  }
+}
+
 // ── Feature 2: Game plan at match start ──────────────────────────────────────
 async function requestGamePlan() {
-  const [scoutCtx, champKit] = await Promise.all([
+  const [scoutCtx, champKit, intel] = await Promise.all([
     window.lolCoach.getScoutContext(),
     window.lolCoach.getChampKit(),
+    refreshIntel(8000),   // playbook + scouting cards: usually ready from champ select; wait a little if not
   ])
   const prompt = [
     `My champion: ${state.myChampion ?? '?'}${state.isARAM ? ' (ARAM Mode on Howling Abyss)' : ` (${state.myPosition ?? '?'})`}`,
     champKit ? `Current kit (Riot Data Dragon live patch; if anything conflicts with CHAMPION REWORKS INFO, trust CHAMPION REWORKS INFO): ${champKit}` : '',
+    intel?.promptFull || '',
+    intel?.lastLesson ? `Last game on this champion, the coach said: ${intel.lastLesson}` : '',
+    intel?.learning ? "LEARNING MODE: on — the player is new to this champion. Make the first sentence teach the champion's core pattern from the playbook." : '',
     `Ally team:  ${state.allyTeam.join(', ') || 'unknown'}`,
     `Enemy team: ${state.enemyTeam.join(', ') || 'unknown'}`,
     scoutCtx ? scoutCtx : '',
@@ -1639,6 +1769,8 @@ async function requestAICoaching(trigger) {
     `My champion: ${state.myChampion ?? '?'}${state.isARAM ? ' (ARAM)' : ` (${state.myPosition ?? '?'})`} — ${phase} game (${fmtTime(state.gameTime)})`,
     champKit ? `Current kit (Riot Data Dragon live patch; if anything conflicts with CHAMPION REWORKS INFO, trust CHAMPION REWORKS INFO): ${champKit}` : '',
     state.matchupBrief ? `Verified Matchup Brief (web-search grounded, gathered at game start): ${state.matchupBrief}` : '',
+    state.intel?.promptCompact || '',
+    state.learning ? 'LEARNING MODE: on' : '',
     scoutCtx ?? '',
     `My Status: ${state.kills}/${state.deaths}/${state.assists} | Level: ${myLvl} | Unspent Gold: ${Math.floor(state.currentGold ?? 0)}g | CS: ${state.cs} (vs Target Pace: ${delta >= 0 ? '+' : ''}${delta} CS${vsOpponentStr})${mySpells ? ` | Spells: ${mySpells}` : ''} | Items: ${myItems.join(', ') || 'none'}`,
     state.enemyDamageSplit ? `Enemy Team Damage Profile: ${state.enemyDamageSplit}${state.enemyTpCount > 0 ? ` | Enemy Teleports: ${state.enemyTpCount}` : ''}` : '',

@@ -40,6 +40,8 @@ contextBridge.exposeInMainWorld('lolCoach', {
   openUrl:             (url)    => ipcRenderer.send('open-url', url),
   getScoutContext:     ()       => ipcRenderer.invoke('get-scout-context'),
   getChampKit:         ()       => ipcRenderer.invoke('get-champ-kit'),
+  getChampIntel:       (opts)   => ipcRenderer.invoke('get-champ-intel', opts),
+  onChampIntelUpdated: (cb)     => ipcRenderer.on('champ-intel-updated', (_, s) => cb(s)),
   onFinalEvents:       (cb)    => ipcRenderer.on('final-events', (_, data) => cb(data)),
   toggleDashboard:     ()       => ipcRenderer.send('toggle-dashboard'),
   sendDashboardUpdate: (payload) => ipcRenderer.send('dashboard-update', payload),

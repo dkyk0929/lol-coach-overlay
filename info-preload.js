@@ -17,4 +17,6 @@ contextBridge.exposeInMainWorld('infoWindow', {
   toggleAutoHideMenu: () => ipcRenderer.invoke('toggle-auto-hide-menu'),
   toggleBarPart:      (part) => ipcRenderer.invoke('toggle-bar-part', part),
   onOverlayPrefs:     (cb) => ipcRenderer.on('overlay-prefs', (_, p) => cb(p)),
+  getIntelStats:      () => ipcRenderer.invoke('get-intel-stats'),
+  cycleLearningMode:  () => ipcRenderer.invoke('cycle-learning-mode'),
 })

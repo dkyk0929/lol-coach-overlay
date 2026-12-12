@@ -12,6 +12,7 @@ window.postGame.onData(async (d) => {
   currentData = { ...d, deathLog: Array.isArray(d.deathLog) ? d.deathLog.map(x => ({ ...x })) : [] }
   renderHeader(currentData)
   renderDrillResult(currentData.drillResult)
+  renderPlaybookGoal(currentData.playbookGoal)
   renderDeaths(currentData)
   renderEvents(currentData)
   // Save base entry immediately so 1-click death tags persist even before AI finishes
@@ -31,6 +32,18 @@ function renderDrillResult(dr) {
   document.getElementById('drill-badge').textContent  = badgeText
   document.getElementById('drill-goal').textContent   = dr.title
   document.getElementById('drill-actual').textContent = dr.actualText || ''
+}
+
+// The champion playbook's goal for this game (Rift SensAI checks it from match data)
+function renderPlaybookGoal(g) {
+  const banner = document.getElementById('goal-banner')
+  if (!banner) return
+  if (!g || !g.text) { banner.classList.add('hidden'); return }
+  const status = g.met === true ? 'pass' : g.met === false ? 'fail' : 'na'
+  banner.className = `goal-${status}`
+  document.getElementById('goal-badge').textContent  = status === 'pass' ? '✓ PLAYBOOK GOAL' : status === 'fail' ? '✕ PLAYBOOK GOAL' : '— PLAYBOOK GOAL'
+  document.getElementById('goal-text').textContent   = g.text
+  document.getElementById('goal-actual').textContent = g.detail || ''
 }
 
 function escapeHtml(str) {
@@ -127,7 +140,7 @@ async function requestAnalysis(d) {
 
   const { result, champion, position, kills, deaths, assists, cspm, gameTime,
           allyDrakes, enemyDrakes, allyTeam, enemyTeam, isARAM, alertLogFull,
-          deathLog, earlyCspm, lateCspm, avgGoldOnDeath } = d
+          deathLog, earlyCspm, lateCspm, avgGoldOnDeath, playbookGoal, playbookMoments } = d
 
   const pos     = position ?? 'unknown'
   const phase   = gameTime < 1200 ? 'early' : gameTime < 2100 ? 'mid' : 'late'
@@ -163,6 +176,8 @@ async function requestAnalysis(d) {
     enemyTeam?.length ? `Enemy team: ${enemyTeam.join(', ')}` : '',
     deathSummary      ? `Death breakdown: ${deathSummary}` : '',
     urgents.length    ? `Key events: ${urgents.join(' | ')}` : '',
+    playbookGoal?.text ? `Champion playbook goal: "${playbookGoal.text}" — ${playbookGoal.met === true ? 'REACHED' : playbookGoal.met === false ? 'MISSED' : 'could not be measured'}${playbookGoal.detail ? ` (${playbookGoal.detail})` : ''}` : '',
+    playbookMoments?.length ? `Champion moments the coach called: ${playbookMoments.map(m => `${fmtTime(m.time)} ${String(m.msg).replace(/^[^A-Za-z]+/, '')}`).join(' | ')}` : '',
     closingPrompt,
   ].filter(Boolean)
 

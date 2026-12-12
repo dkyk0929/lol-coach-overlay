@@ -22,7 +22,7 @@ $('btn-fym').addEventListener('click', () => {
 window.infoWindow.getVersion().then((v) => {
   $('version-text').textContent = `v${v}`
 }).catch(() => {
-  $('version-text').textContent = 'v3.3'
+  $('version-text').textContent = 'v3.5'
 })
 
 // Climb mode toggles

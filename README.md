@@ -13,6 +13,28 @@ Live objective timers, jungler tracking, CS and gold deltas, AI-generated coachi
 
 The screenshots below are the app's real windows, rendered with sample match data.
 
+### New in v3.5: Box Score redesign, Champion Playbooks & AI Recommended picks
+
+v3.5 restyles every window into one shared **Box Score** theme, turns Trends into a fit-to-page habit board with AI champion recommendations, and adds patch-aware champion playbooks.
+
+#### Trends: at-a-glance habit board + AI Recommended picks
+![Redesigned Battle Log Trends board with top 5 leak cards, numbers strip, How you die with timing split, Tough matchups ban radar, Champion pool, and full-width AI Recommended picks](docs/screenshots/battle-log-trends.jpg)
+
+- **Top 5 leaks at a glance**: Amber means the leak happened again last game; teal means last game was clean. Switch between `20`, `50`, `100`, or `All` saved matches.
+- **How you die + Tough matchups**: Shows both *how* and *when* (`0–10m` / `10–20m` / `20m+`) you die, paired with a **Tough matchups** ban radar right underneath and your **Champion pool** alongside it.
+- **AI Recommended picks**: Studies your habits, leaks, strengths, and pool to give a **Good at** / **Watch out** read and 3 fresh picks outside your main rotation. Click any pick card to skip it for the current session and swap in a replacement.
+- **Fit-to-page window**: Sizes itself to fit the full Trends board on 1080p+ monitors without scrolling.
+
+#### Champion Playbooks, Learning mode & Post-Game goals
+![Post-Game window in the Box Score theme showing Habit Drill met, Champion Playbook goal reached, habit-aware AI coaching, and auto-tagged deaths](docs/screenshots/post-game-window.png)
+
+- **Patch-aware playbooks & scouting cards**: The first time you play or face a champion on a patch, Rift SensAI learns a playbook (spikes, combo, laning rules, and one measurable game goal) and scouting cards for the other 9 champions, cached locally on your PC.
+- **Learning mode (`Auto` / `On` / `Off`)**: In `Auto`, coaching explains *why* a play works on champions you've played fewer than 3 times, and Post-Game checks whether you reached your playbook goal alongside your habit drill.
+
+#### Box Score theme across Settings & AI Coaching
+![Info & Settings window in the Box Score theme with Learning mode, bar presets, opacity slider, voice controls, and Find Your Main](docs/screenshots/settings-window.png)
+![AI Coaching window in the Box Score theme showing Gemini and Claude setup without a scrollbar](docs/screenshots/ai-coaching-window.png)
+
 ### New in v3.3.1: mute that really mutes, and a full code review
 
 v3.3.1 started with a YouTube comment saying the app couldn't be muted. Fixing that led to a full review of the code, and these are the fixes it turned up.

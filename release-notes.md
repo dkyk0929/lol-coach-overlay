@@ -1,3 +1,23 @@
+## Rift SensAI v3.5 - Box Score Redesign, Champion Playbooks & AI Pool Coach
+
+A major overhaul of every window, a redesigned Trends board with AI-recommended champion picks, and patch-aware champion playbooks that teach you the champion you're playing.
+
+- **Box Score restyle across every window**: Shared `theme.css` brings one consistent look to the top bar, Battle Log, Post-Game, Dashboard, Champ Select, Recent Games, AI Coaching, Control Panel, and Settings — flat warm graphite, Archivo typography, and a strict color code (**amber** = happened again / missed, **teal** = done right / clean).
+- **Redesigned Trends board (fit-to-page)**:
+  - Top 5 recurring leaks shown as at-a-glance status cards with a `20 / 50 / 100 / All` match range switcher.
+  - Numbers strip for metrics not already shown as a card, plus a `When` death-timing split (`0–10m`, `10–20m`, `20m+`) inside **How you die**.
+  - **Tough matchups (ban radar)** directly under **How you die** showing the top 3 enemies you lose and die to most, balanced side-by-side with **Champion pool**.
+  - Window automatically sizes its height to fit the rendered Trends board without scrolling on 1080p+ displays (still scrolls cleanly on smaller screens).
+- **AI Recommended picks on Trends**:
+  - Studies your roles, champion pool win rates, K/D/A, CS/min split, death causes, and recurring leaks to produce a **Good at** / **Watch out** read and 3 fresh champion picks outside your main rotation.
+  - Cached on disk per match range so reopening Trends doesn't spend extra API calls; **Refresh** highlights in amber once new games arrive.
+  - Click any recommended champion card to skip it for the current session and swap in another pick in place (resets automatically next session, or anytime via **Reset skipped**).
+- **Champion Playbooks & Scouting Cards**:
+  - The first time Rift SensAI sees a champion on the current patch, it learns a playbook for your champion/role (identity, power spikes, combo, laning, roaming, teamfights, common mistakes, and one measurable game goal) and scouting cards for the other 9 champions, saved locally until the next patch.
+  - **Learning mode** (`Auto` / `On` / `Off`) in Settings adjusts in-game coaching to explain *why* a tip matters while you're still learning a champion (under 3 games in `Auto`), and Post-Game grades whether you hit your playbook goal.
+- **Find Your Main**: Added a link card in Info & Settings to the 24-question champion fit quiz.
+- **Match merge fix**: Fixed a bug where merging `session-history.json` and `battle-log.json` could match a nearby timestamp to a different `matchId` or champion; merging now pairs exact `matchId`s first before falling back to timestamps.
+
 ## Rift SensAI v3.3.1 - Mute Fix, Code Review Fixes & Gemini by Default
 
 Started from a YouTube comment saying the app couldn't be muted, then a full code review.

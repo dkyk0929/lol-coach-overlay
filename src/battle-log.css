@@ -738,3 +738,9 @@ body {
   .v-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .v-two, .v-fit-read, .v-rec-grid { grid-template-columns: 1fr; }
 }
+
+/* Matches list: expanded match in the Box Score look (ink text, quiet meta, neutral death chips) */
+.entry-analysis { font-family: var(--font-ui); font-size: 14px; color: var(--v-ink); line-height: 1.55; border-top-color: var(--v-rule); padding: 10px 16px 14px 50px; }
+.entry-meta { font-family: var(--font-ui); font-size: 13px; color: var(--v-mute); margin-top: 8px; }
+.entry-deaths { font-family: var(--font-ui); font-size: 13px; color: var(--v-mute); gap: 6px; margin-top: 8px; }
+.death-chip { font-size: 12.5px; background: #1c1d1e; border: 1px solid var(--v-rule); color: var(--v-ink); border-radius: 4px; padding: 2px 7px; }

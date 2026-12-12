@@ -175,3 +175,8 @@ html, body {
 
 /* ── Box Score theme (see theme.css): readable sizes, no tracked-out caps or glows ── */
 #header-label { letter-spacing: 0; }
+/* Fit the default 420px window: cards may shrink, jungler line wraps instead of pushing the layout wide */
+.row-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.row-2 > .card { min-width: 0; }
+#jg-text { white-space: normal; overflow-wrap: anywhere; }
+#gold-text { overflow-wrap: anywhere; }

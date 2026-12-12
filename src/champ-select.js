@@ -84,8 +84,8 @@ function renderPoolBar() {
   const hasAutoOnly = entries.length > 0 && entries.every(e => e.source === 'auto')
   const label = document.getElementById('pool-label')
   if (label) {
-    const prefix = hasAutoOnly ? 'AUTO' : 'MY'
-    label.textContent = short ? `${prefix} ${short} POOL` : `${prefix} POOL`
+    const prefix = hasAutoOnly ? 'Auto' : 'My'
+    label.textContent = short ? `${prefix} ${short.toLowerCase()} pool` : `${prefix} pool`
     label.title = hasAutoOnly
       ? 'Auto-detected from your recent games & League Client mastery — click × to dismiss or type to pin'
       : 'Combines your pinned picks and auto-detected comfort champions'
@@ -200,7 +200,7 @@ function renderHeader({ position, bans }) {
     const topBan = personalBans.find(b => !bannedSet.has(b.champion.toLowerCase()))
     if (topBan) {
       const rec = topBan.games > 0 ? `${topBan.wins}W–${topBan.losses}L` : `${topBan.deathsTo} deaths`
-      banEl.textContent = `🚫 BAN IDEA: ${topBan.champion} (${rec})`
+      banEl.textContent = `Ban idea: ${topBan.champion} (${rec})`
       banEl.title = `Personal tough matchup from your recent games (${topBan.wins}W–${topBan.losses}L, ${topBan.deathsTo} deaths to ${topBan.champion})`
       banEl.classList.remove('hidden')
     } else {
@@ -400,7 +400,7 @@ async function maybeRequestAI({ position, myTeam, theirTeam, bans, myLocked }) {
       }
     } else {
       el.className   = 'waiting'
-      el.textContent = 'AI unavailable — set API key in HUD'
+      el.textContent = 'AI picks need a key: open AI on the bar'
     }
   } catch (err) {
     el.className   = 'waiting'

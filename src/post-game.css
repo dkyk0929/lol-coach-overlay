@@ -299,3 +299,47 @@ body {
 #coffee-link:active {
   transform: translateY(0);
 }
+
+/* ── Box Score theme (see theme.css) ── */
+#header { padding: 14px 20px 12px; gap: 14px; align-items: baseline; }
+#result-badge { font-family: var(--font-ui); font-variation-settings: 'wdth' 62; font-size: 34px; font-weight: 800; letter-spacing: 0; text-shadow: none; line-height: 1; }
+#result-badge.win, #result-badge.lose { text-shadow: none; }
+#champ-label { font-family: var(--font-ui); font-size: 18px; font-weight: 700; color: var(--ink); letter-spacing: 0; }
+#stats-label { font-family: var(--font-ui); font-variation-settings: 'wdth' 62; font-size: 20px; font-weight: 700; color: var(--mute); letter-spacing: 0; }
+
+/* drill + playbook goal: one line each, status as a word, not a chip */
+#drill-banner, #goal-banner { font-family: var(--font-ui); font-size: 15px; padding: 10px 20px; gap: 14px; border-bottom: 1px solid var(--rule); background: none !important; border-left: 3px solid var(--rule-2); }
+#drill-banner.drill-pass, #goal-banner.goal-pass { border-left-color: var(--teal); }
+#drill-banner.drill-fail, #goal-banner.goal-fail { border-left-color: var(--gold); }
+#drill-badge, #goal-badge { font-size: 13px; font-weight: 700; letter-spacing: 0; padding: 0; border: none !important; background: none !important; min-width: 110px; }
+#drill-banner.drill-pass #drill-badge, #goal-banner.goal-pass #goal-badge { color: var(--teal); }
+#drill-banner.drill-fail #drill-badge, #goal-banner.goal-fail #goal-badge { color: var(--gold); }
+#drill-banner.drill-na #drill-badge, #goal-banner.goal-na #goal-badge { color: var(--mute); }
+#drill-goal, #goal-text { font-weight: 600; color: var(--ink); }
+#drill-actual, #goal-actual { font-size: 14px; color: var(--mute); }
+
+#analysis { padding: 16px 20px; }
+#analysis-text { font-family: var(--font-ui); font-size: 16px; line-height: 1.55; color: var(--ink); }
+#analysis-text.loading { font-style: normal; color: var(--mute); }
+
+#death-recap { border-top: 1px solid var(--rule); background: none; }
+#death-recap-header { padding: 12px 20px 6px; gap: 12px; align-items: baseline; }
+.dr-title { font-family: var(--font-ui); font-size: 16px; font-weight: 700; color: var(--ink); letter-spacing: 0; }
+.dr-hint { font-family: var(--font-ui); font-size: 13px; color: var(--mute); }
+.dr-row { font-family: var(--font-ui); font-size: 14px; padding: 8px 20px; gap: 12px; border-bottom: 1px solid var(--rule); background: none; }
+.dr-time { font-variation-settings: 'wdth' 62; font-size: 17px; font-weight: 800; color: var(--ink); min-width: 44px; }
+.dr-killer { color: var(--ink-2); }
+.dr-gold { font-size: 14px; color: var(--mute); }
+.dr-gold.high { color: var(--gold); }
+.dr-obj { font-size: 13px; color: var(--gold); background: none; padding: 0; }
+.dr-tag { font-family: var(--font-ui); font-size: 13px; font-weight: 600; letter-spacing: 0; padding: 5px 9px; border-radius: 99px; background: var(--bg-1); border: 1px solid var(--rule-2); color: var(--mute); }
+.dr-tag:hover { color: var(--ink); border-color: #4a4a4b; }
+.dr-tag.active, .dr-tag.active.auto { background: rgba(0, 222, 201, 0.14); border-color: rgba(0, 222, 201, 0.6); color: var(--teal); box-shadow: none; }
+.dr-tag.active.auto { border-style: dashed; }
+
+#key-events { padding: 10px 20px; border-top: 1px solid var(--rule); }
+#events-label { font-family: var(--font-ui); font-size: 13px; color: var(--mute); letter-spacing: 0; line-height: 1.5; }
+#coffee-bar { border-top: 1px solid var(--rule); background: none; }
+#coffee-text { font-family: var(--font-ui); font-size: 13px; color: var(--faint); letter-spacing: 0; }
+#coffee-link { font-family: var(--font-ui); font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--gold); background: none; border: 1px solid rgba(243, 198, 111, 0.45); box-shadow: none; }
+#coffee-link:hover { background: rgba(243, 198, 111, 0.08); transform: none; box-shadow: none; }

@@ -28,7 +28,7 @@ function renderDrillResult(dr) {
     return
   }
   banner.className = `drill-${dr.status || 'na'}`
-  const badgeText = dr.status === 'pass' ? '✓ DRILL PASS' : dr.status === 'fail' ? '✕ DRILL FAIL' : '— DRILL N/A'
+  const badgeText = dr.status === 'pass' ? 'Drill met' : dr.status === 'fail' ? 'Drill missed' : 'Drill not measured'
   document.getElementById('drill-badge').textContent  = badgeText
   document.getElementById('drill-goal').textContent   = dr.title
   document.getElementById('drill-actual').textContent = dr.actualText || ''
@@ -41,7 +41,7 @@ function renderPlaybookGoal(g) {
   if (!g || !g.text) { banner.classList.add('hidden'); return }
   const status = g.met === true ? 'pass' : g.met === false ? 'fail' : 'na'
   banner.className = `goal-${status}`
-  document.getElementById('goal-badge').textContent  = status === 'pass' ? '✓ PLAYBOOK GOAL' : status === 'fail' ? '✕ PLAYBOOK GOAL' : '— PLAYBOOK GOAL'
+  document.getElementById('goal-badge').textContent  = status === 'pass' ? 'Goal reached' : status === 'fail' ? 'Goal missed' : 'Goal not measured'
   document.getElementById('goal-text').textContent   = g.text
   document.getElementById('goal-actual').textContent = g.detail || ''
 }
@@ -66,7 +66,7 @@ function renderDeaths(d) {
     const goldVal = typeof death.pocketGold === 'number' ? death.pocketGold : null
     const goldCls = goldVal !== null && goldVal >= 1200 ? 'dr-gold high' : 'dr-gold'
     const goldStr = goldVal !== null ? `<span class="${goldCls}">${goldVal.toLocaleString()}g</span>` : ''
-    const objStr  = death.nearObj ? `<span class="dr-obj" title="Died near ${escapeHtml(death.nearObj)} window">⚠ ${escapeHtml(death.nearObj)}</span>` : ''
+    const objStr  = death.nearObj ? `<span class="dr-obj" title="Died near ${escapeHtml(death.nearObj)} window">near ${escapeHtml(death.nearObj)}</span>` : ''
     const tagsHtml = DEATH_TAGS.map(t => {
       const isActive = death.tag === t
       const cls = isActive ? (death.autoTagged ? ' active auto' : ' active') : ''
@@ -99,13 +99,13 @@ document.getElementById('death-list').addEventListener('click', (e) => {
 function renderHeader({ result, champion, position, kills, deaths, assists, cspm, gameTime, allyDrakes, enemyDrakes }) {
   const badge = document.getElementById('result-badge')
   if (result === 'Win') {
-    badge.textContent = '🏆 VICTORY'
+    badge.textContent = 'Victory'
     badge.className = 'win'
   } else if (result === 'Lose') {
-    badge.textContent = '💀 DEFEAT'
+    badge.textContent = 'Defeat'
     badge.className = 'lose'
   } else {
-    badge.textContent = 'GAME OVER'
+    badge.textContent = 'Game over'
     badge.className = 'unknown'
   }
 
@@ -127,7 +127,7 @@ function renderEvents({ alertLogFull }) {
     .slice(0, 5)
   if (!urgent.length) return
   const el = document.getElementById('events-label')
-  el.textContent = 'KEY EVENTS: ' + urgent.map(a => {
+  el.textContent = 'Key events: ' + urgent.map(a => {
     const t = fmtTime(a.time)
     return `${t} ${a.msg.replace(/[🐛🐉🟣⚔⚠✅📍🗡🔥🛡👁💀⚡✦●]/gu, '').trim()}`
   }).join('  ·  ')
@@ -136,7 +136,7 @@ function renderEvents({ alertLogFull }) {
 async function requestAnalysis(d) {
   const el = document.getElementById('analysis-text')
   el.className = 'loading'
-  el.textContent = '✦ Analyzing your game...'
+  el.textContent = 'Reading your game…'
 
   const { result, champion, position, kills, deaths, assists, cspm, gameTime,
           allyDrakes, enemyDrakes, allyTeam, enemyTeam, isARAM, alertLogFull,

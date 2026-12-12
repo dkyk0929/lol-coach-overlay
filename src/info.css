@@ -283,6 +283,29 @@ body {
   color: var(--teal);
 }
 
+/* Find Your Main: full-width, gold, so the quiz stands out under the two social links. */
+.link-btn.btn-findmain {
+  grid-column: 1 / -1;
+  border-color: rgba(243, 198, 111, 0.45);
+  background: linear-gradient(100deg, rgba(243, 198, 111, 0.12), rgba(0, 222, 201, 0.05));
+}
+.link-btn.btn-findmain .btn-title {
+  color: #f3c66f;
+  letter-spacing: 0.04em;
+}
+.link-btn.btn-findmain .btn-go {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--teal);
+  flex-shrink: 0;
+}
+.link-btn.btn-findmain:hover {
+  border-color: rgba(243, 198, 111, 0.8);
+  box-shadow: 0 4px 16px rgba(243, 198, 111, 0.25);
+}
+
 .footer {
   font-family: var(--font-mono);
   font-size: 9px;

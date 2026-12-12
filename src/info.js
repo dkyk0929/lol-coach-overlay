@@ -14,6 +14,10 @@ $('btn-gh').addEventListener('click', () => {
   window.infoWindow.openUrl('https://github.com/dkyk0929/lol-coach-overlay')
 })
 
+$('btn-fym').addEventListener('click', () => {
+  window.infoWindow.openUrl('https://dkhobby.com/games/lol-champion-selector/')
+})
+
 // Load version
 window.infoWindow.getVersion().then((v) => {
   $('version-text').textContent = `v${v}`

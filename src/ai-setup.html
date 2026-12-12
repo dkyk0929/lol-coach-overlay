@@ -14,7 +14,7 @@
 <div id="app">
 
   <div id="header">
-    <span id="title">✦ AI COACHING</span>
+    <span id="title">AI coaching</span>
     <button id="close-btn">✕</button>
   </div>
 
@@ -22,8 +22,8 @@
 
     <!-- Provider Selector Tabs -->
     <div id="provider-selector">
-      <button class="provider-tab active" id="tab-gemini">GEMINI (GOOGLE - FREE · RECOMMENDED)</button>
-      <button class="provider-tab" id="tab-anthropic">CLAUDE (ANTHROPIC · PAID)</button>
+      <button class="provider-tab active" id="tab-gemini"><b>Gemini</b><span>Google · free · recommended</span></button>
+      <button class="provider-tab" id="tab-anthropic"><b>Claude</b><span>Anthropic · paid</span></button>
     </div>
 
     <!-- Status -->
@@ -35,7 +35,7 @@
     <!-- Feature comparison -->
     <div id="features">
       <div class="feature-col">
-        <div class="col-header free">ALWAYS FREE</div>
+        <div class="col-header free">Always free</div>
         <div class="feature-row"><span class="check free">✓</span> Objective timers (Drake · Baron · Herald)</div>
         <div class="feature-row"><span class="check free">✓</span> Jungler tracking & missing laner alerts</div>
         <div class="feature-row"><span class="check free">✓</span> CS delta & gold diff tracking</div>
@@ -47,7 +47,7 @@
       <div class="col-sep"></div>
 
       <div class="feature-col">
-        <div class="col-header ai">WITH AI API KEY</div>
+        <div class="col-header ai">With an AI key</div>
         <div class="feature-row"><span class="check ai">✦</span> Game plan generated at match start</div>
         <div class="feature-row"><span class="check ai">✦</span> Live coaching tips every 45 seconds</div>
         <div class="feature-row"><span class="check ai">✦</span> Champion picks during champ select</div>
@@ -59,24 +59,24 @@
 
     <!-- How to get key (Anthropic) -->
     <div id="how-to-anthropic" class="how-to-section">
-      <div class="how-to-title">HOW TO GET YOUR CLAUDE API KEY</div>
+      <div class="how-to-title">How to get a Claude API key</div>
       <div class="steps">
         <div class="step"><span class="step-n">1</span><div>Go to <span class="link" data-url="https://console.anthropic.com">console.anthropic.com</span> and create a free account</div></div>
         <div class="step"><span class="step-n">2</span><div>Click <strong>API Keys</strong> in the left sidebar → <strong>Create Key</strong></div></div>
         <div class="step"><span class="step-n">3</span><div>Copy your key — it starts with <span class="mono">sk-ant-</span></div></div>
-        <div class="step"><span class="step-n">4</span><div>Paste it below and click SAVE</div></div>
+        <div class="step"><span class="step-n">4</span><div>Paste it below and click Save</div></div>
       </div>
     </div>
 
     <!-- How to get key (Gemini) -->
     <div id="how-to-gemini" class="how-to-section hidden">
-      <div class="how-to-title">HOW TO GET YOUR FREE GEMINI API KEY</div>
+      <div class="how-to-title">How to get a free Gemini API key</div>
       <div class="steps">
         <div class="step"><span class="step-n">1</span><div>Go to <span class="link" data-url="https://aistudio.google.com">aistudio.google.com</span> and sign in with Google</div></div>
         <div class="step"><span class="step-n">2</span><div>Click <strong>Get API Key</strong> at the top left → <strong>Create API Key</strong></div></div>
         <div class="step"><span class="step-n">3</span><div>Create key in a new project and copy it</div></div>
-        <div class="step"><span class="step-n">4</span><div>Paste it below and click SAVE</div></div>
-        <div class="step"><span class="step-n">5</span><div><strong>REQUIRED FOR FULL COACHING:</strong> Open the <span class="link" data-url="https://aistudio.google.com/app/billing">Billing</span> tab, click <strong>Buy credits</strong>, and add a small balance (e.g. $5).</div></div>
+        <div class="step"><span class="step-n">4</span><div>Paste it below and click Save</div></div>
+        <div class="step"><span class="step-n">5</span><div><strong>Needed for full coaching:</strong> Open the <span class="link" data-url="https://aistudio.google.com/app/billing">Billing</span> tab, click <strong>Buy credits</strong>, and add a small balance (e.g. $5).</div></div>
       </div>
       <div class="billing-note">
         <strong>Why is Step 5 required?</strong> Google's default free key has a strict 20 requests/day limit. Since the coach makes several calls per game (picks, plans, events, recap), a single match will exceed this cap and freeze the AI. Adding a $5 prepaid balance upgrades your project's tier, giving you <strong>1,500 requests/day for free</strong> (enough for ~100 games a day). Your $5 balance remains untouched.
@@ -88,19 +88,19 @@
       <div id="key-label"></div>
       <div id="key-row">
         <input id="key-input" type="password" placeholder="Paste key here" autocomplete="off" spellcheck="false">
-        <button id="save-btn">SAVE</button>
+        <button id="save-btn">Save</button>
       </div>
-      <button id="activate-btn" class="hidden">ACTIVATE THIS PROVIDER</button>
+      <button id="activate-btn" class="hidden">Use this provider</button>
       <div id="save-feedback" class="hidden"></div>
     </div>
 
     <!-- Riot Scout (optional, separate from AI provider) -->
     <div id="riot-section" class="scout-paused"> <!-- hidden: re-enable with SCOUT_ENABLED in main.js once a Riot Production key exists -->
-      <div class="how-to-title">OPPONENT SCAN (OPTIONAL — RIOT API KEY)</div>
+      <div class="how-to-title">Opponent scan (optional, Riot API key)</div>
       <div class="steps">
         <div class="step"><span class="step-n">1</span><div>Go to <span class="link" data-url="https://developer.riotgames.com">developer.riotgames.com</span> and sign in with your Riot account</div></div>
         <div class="step"><span class="step-n">2</span><div>Copy your <strong>Development API Key</strong> from the dashboard (expires every 24h — apply for a Production key later for permanent use)</div></div>
-        <div class="step"><span class="step-n">3</span><div>Pick your region below, paste the key, and click SAVE</div></div>
+        <div class="step"><span class="step-n">3</span><div>Pick your region below, paste the key, and click Save</div></div>
       </div>
       <div class="billing-note">
         <strong>Rough edge for now:</strong> Dev keys expire every 24 hours, so you'll need to repeat these steps roughly once a day to keep Match Scout working. We've applied for a Production key (no expiry) — this section will be simplified once it's approved.
@@ -117,7 +117,7 @@
           <option value="sea">SEA (OCE/PH/SG/TH/TW/VN)</option>
         </select>
         <input id="riot-key-input" type="password" placeholder="Paste Riot API key here" autocomplete="off" spellcheck="false">
-        <button id="riot-save-btn">SAVE</button>
+        <button id="riot-save-btn">Save</button>
       </div>
       <div id="riot-save-feedback" class="hidden"></div>
     </div>

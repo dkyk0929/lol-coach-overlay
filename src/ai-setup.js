@@ -71,14 +71,14 @@ function updateUI() {
     if (tabHasKey) {
       statusBar.className = `enabled ${activeTab}`
       statusDot.textContent = '●'
-      statusText.textContent = `${activeTab === 'gemini' ? 'GEMINI' : 'CLAUDE'} ACTIVE`
+      statusText.textContent = `${activeTab === 'gemini' ? 'Gemini' : 'Claude'} is active`
       keyLabel.textContent = 'Key verified & saved. AI coaching is running.'
       keyInput.placeholder = 'Paste new key to update'
     } else {
       // Configured as active provider but key was deleted/not set
       statusBar.className = 'disabled'
       statusDot.textContent = '●'
-      statusText.textContent = 'AI NOT ACTIVE'
+      statusText.textContent = 'AI coaching is off'
       keyLabel.textContent = 'No API key set.'
       keyInput.placeholder = 'Paste key here'
     }
@@ -87,7 +87,7 @@ function updateUI() {
     // This tab is inactive (the other provider is running)
     statusBar.className = 'disabled'
     statusDot.textContent = '●'
-    statusText.textContent = `${activeTab === 'gemini' ? 'GEMINI' : 'CLAUDE'} INACTIVE`
+    statusText.textContent = `${activeTab === 'gemini' ? 'Gemini' : 'Claude'} is not active`
     
     if (tabHasKey) {
       keyLabel.textContent = `API Key is saved, but ${aiProvider === 'gemini' ? 'Gemini' : 'Claude'} is currently active.`
@@ -141,7 +141,7 @@ saveBtn.addEventListener('click', async () => {
   saveBtn.textContent = '...'
   const res = await window.aiSetup.saveKey(activeTab, key)
   saveBtn.disabled = false
-  saveBtn.textContent = 'SAVE'
+  saveBtn.textContent = 'Save'
 
   if (res && res.success) {
     showFeedback('Key verified and saved! AI coaching is active.', 'success')
@@ -188,11 +188,11 @@ async function initRiotSection() {
   riotRegionSelect.value = status.riotRegion || 'americas'
   if (status.hasRiotKey) {
     riotStatusBar.className = 'enabled'
-    riotStatusText.textContent = 'OPPONENT SCAN ACTIVE'
+    riotStatusText.textContent = 'Opponent scan is on'
     riotKeyInput.placeholder = 'Paste new key to update'
   } else {
     riotStatusBar.className = 'disabled'
-    riotStatusText.textContent = 'NOT SET UP'
+    riotStatusText.textContent = 'Not set up'
     riotKeyInput.placeholder = 'Paste Riot API key here'
   }
 }
@@ -207,7 +207,7 @@ riotSaveBtn.addEventListener('click', async () => {
   riotSaveBtn.textContent = '...'
   const res = await window.aiSetup.saveRiotKey(key, riotRegionSelect.value)
   riotSaveBtn.disabled = false
-  riotSaveBtn.textContent = 'SAVE'
+  riotSaveBtn.textContent = 'Save'
 
   if (res && res.success) {
     showRiotFeedback('Key verified and saved! Opponent scan is active.', 'success')

@@ -434,3 +434,61 @@ body {
 
 /* Opponent scan paused until a Riot Production key exists (see SCOUT_ENABLED in main.js) */
 #riot-section.scout-paused { display: none !important; }
+
+/* ── Box Score theme (see theme.css) ── */
+#header { padding: 12px 18px 11px; }
+#content { padding: 18px 22px 22px; }
+#provider-selector { gap: 8px; margin-bottom: 14px; }
+.provider-tab {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+  font-family: var(--font-ui); letter-spacing: 0; text-transform: none; padding: 10px 14px;
+  background: var(--bg-1); border: 1px solid var(--rule-2); border-radius: 8px; color: var(--mute); box-shadow: none;
+}
+.provider-tab b { font-size: 16px; font-weight: 700; color: var(--ink); }
+.provider-tab span { font-size: 13px; color: var(--mute); }
+.provider-tab:hover { background: var(--bg-2); border-color: #4a4a4b; }
+.provider-tab.active#tab-gemini, .provider-tab.active#tab-anthropic { background: rgba(0, 222, 201, 0.08); border-color: rgba(0, 222, 201, 0.6); box-shadow: none; }
+.provider-tab.active b { color: var(--teal); }
+
+#status-bar { background: none; border: none; border-top: 2px solid var(--ink); border-radius: 0; padding: 12px 0 4px; gap: 8px; }
+#status-text { font-family: var(--font-ui); font-size: 16px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+
+#features { gap: 18px; margin: 6px 0 18px; }
+.col-sep { background: var(--rule); }
+.col-header { font-family: var(--font-ui); font-size: 15px; font-weight: 700; letter-spacing: 0; text-transform: none; margin-bottom: 6px; }
+.col-header.free { color: var(--ink); }
+.col-header.ai { color: var(--teal); }
+.feature-row { font-size: 14px; color: var(--ink-2); line-height: 1.4; padding: 3px 0; }
+.check.free { color: var(--green); }
+
+.how-to-section { border-top: 2px solid var(--ink); padding-top: 12px; margin-bottom: 16px; }
+.how-to-title { font-family: var(--font-ui); font-size: 16px; font-weight: 700; color: var(--ink); letter-spacing: 0; text-transform: none; margin-bottom: 8px; }
+.steps { gap: 8px; }
+.step { font-size: 14px; color: var(--ink-2); line-height: 1.45; gap: 10px; }
+.step-n {
+  font-family: var(--font-ui); font-variation-settings: 'wdth' 62; font-weight: 800; font-size: 18px;
+  color: var(--gold); background: none; border: none; width: 16px; line-height: 1.2;
+}
+.mono { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 13px; color: var(--gold); }
+.billing-note { font-size: 13px; line-height: 1.5; color: var(--mute); background: var(--bg-1); border: 1px solid var(--rule); border-left: 3px solid var(--gold); border-radius: 6px; padding: 10px 12px; }
+.billing-note strong { color: var(--ink); }
+
+#key-section { border-top: 2px solid var(--ink); padding-top: 12px; gap: 10px; }
+#key-label { font-family: var(--font-ui); font-size: 14px; color: var(--ink); letter-spacing: 0; }
+#key-input, #riot-key-input, #riot-region-select { font-family: var(--font-ui); font-size: 14px; padding: 10px 12px; background: var(--bg-1); border: 1px solid var(--rule-2); border-radius: 6px; color: var(--ink); }
+#key-input:focus { border-color: rgba(0, 222, 201, 0.6); box-shadow: none; }
+#save-btn, #riot-save-btn {
+  font-family: var(--font-ui); font-size: 14px; font-weight: 700; letter-spacing: 0; text-transform: none;
+  background: var(--ink); color: #111213; border: 1px solid var(--ink); border-radius: 6px; padding: 10px 18px; box-shadow: none;
+}
+#save-btn:hover, #riot-save-btn:hover { background: #fff; transform: none; box-shadow: none; }
+#activate-btn {
+  font-family: var(--font-ui); font-size: 14px; font-weight: 700; letter-spacing: 0; text-transform: none;
+  background: rgba(0, 222, 201, 0.12); color: var(--teal); border: 1px solid rgba(0, 222, 201, 0.55); border-radius: 6px; padding: 10px; box-shadow: none;
+}
+#activate-btn:hover { background: rgba(0, 222, 201, 0.2); box-shadow: none; }
+#save-feedback, #riot-save-feedback { font-family: var(--font-ui); font-size: 14px; letter-spacing: 0; }
+#riot-status-text { font-family: var(--font-ui); font-size: 14px; letter-spacing: 0; text-transform: none; }
+#status-bar.enabled.gemini, #status-bar.enabled.anthropic, #status-bar.disabled { background: none; border: none; border-top: 2px solid var(--ink); border-radius: 0; box-shadow: none; }
+#status-bar.enabled.anthropic #status-dot, #status-bar.enabled.anthropic #status-text { color: var(--teal); }
+.col-header { border: none; padding-bottom: 0; }

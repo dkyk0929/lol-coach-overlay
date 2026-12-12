@@ -159,8 +159,8 @@ function renderTrends(t) {
   </span>`
 
   if (!t || !t.sampleSize) {
-    el.innerHTML = `<div class="v-head"><span class="v-rec">No matches yet</span>${rangeHtml}</div>
-      <p class="v-empty">Play a few matches and this tab shows what's costing you games: early deaths, gold on death, farming after 15 minutes, and your champion pool.</p>`
+    el.innerHTML = `<div class="v-board"><div class="v-head"><span class="v-rec">No matches yet</span>${rangeHtml}</div>
+      <p class="v-empty">Play a few matches and this board fills in: your top 5 leaks, how you die, and your champion pool.</p></div>`
     return
   }
 
@@ -168,117 +168,75 @@ function renderTrends(t) {
   const wr = t.winRate != null ? `${t.winRate}%` : '—'
   const noResult = t.undecided > 0 ? ` · ${t.undecided} with no result` : ''
   const head = `<div class="v-head">
-      <span class="v-rec nar">${t.wins}–${t.losses} <span>· ${wr} · ${covered}${noResult}</span></span>
+      <span class="v-rec"><b class="nar">${t.wins}–${t.losses}</b> <span class="nar">${wr}</span> <em>${covered}${noResult}</em></span>
       ${rangeHtml}
     </div>`
 
+  // ── Top 5 leaks as cards. Amber = it happened again last game. Teal = you did it right last game.
   const leaks = t.topLeaks ?? []
   const drill = t.activeDrill
-  const drillLeak = leaks.find(l => l.key === drill?.id)
   const when = (l) => (l.scope === 'session' ? 'session' : 'game')
-  const status = (l) => l.repeated === false ? `Clean last ${when(l)}` : l.repeated === true ? `Again last ${when(l)}` : 'Not measured yet'
-  const drillLine = (l) => (drill?.title && l === drillLeak)
-    ? `<div class="v-drill"><b>Your drill:</b> ${escapeHtml(drill.title)}.${l.repeated === false ? ' You did it last game.' : ''}</div>` : ''
+  const cards = leaks.length ? `<div class="v-cards" style="grid-template-columns: repeat(${leaks.length}, minmax(0, 1fr))">
+      ${leaks.map((l, i) => {
+        const state = l.repeated === false ? 'ok' : l.repeated === true ? 'again' : 'na'
+        const word = state === 'ok' ? `Clean last ${when(l)}` : state === 'again' ? `Again last ${when(l)}` : 'Not measured yet'
+        const isDrill = drill?.id && l.key === drill.id
+        return `<div class="v-card ${state}" title="${escapeHtml(l.text)}">
+          <div class="c-top"><span class="c-rank nar">${i + 1}</span>${isDrill ? '<span class="c-drill">Drill</span>' : ''}</div>
+          <div class="c-stat nar">${escapeHtml(l.stat)}</div>
+          <div class="c-title">${escapeHtml(l.title)}</div>
+          <div class="c-sub">${escapeHtml(l.sub)}</div>
+          <div class="c-tip">${escapeHtml(l.tip)}</div>
+          <div class="c-state">${state === 'ok' ? '✓ ' : state === 'again' ? '✕ ' : ''}${word}</div>
+        </div>`
+      }).join('')}
+    </div>` : `<div class="v-cards none"><div class="v-card ok"><div class="c-stat nar">0</div><div class="c-title">No recurring leaks</div><div class="c-tip">Nothing keeps showing up in your ${covered}. Keep it that way.</div></div></div>`
+  const drillLine = drill?.title
+    ? `<div class="v-drillbar"><b>Drill this game:</b> ${escapeHtml(drill.title)}<span>${escapeHtml(drill.detail || '')}</span></div>` : ''
 
-  // #1 leak: plain sentence on the left, the number that proves it on the right
-  let hero = ''
-  const top = leaks[0]
-  if (top) {
-    const clean = top.repeated === false
-    let proof
-    if (top.compare) {
-      const c = top.compare
-      const units = (games) => games.length <= 40
-        ? `<span class="v-u">${games.map(r => `<i class="${r === 'W' ? '' : 'l'}"></i>`).join('')}</span>`
-        : `<span class="v-split"><i style="flex:${games.filter(r => r === 'W').length}"></i><i class="l" style="flex:${games.filter(r => r === 'L').length}"></i></span>`
-      proof = `<div class="v-big2 nar"><span>${c.a}</span><span class="arr">→</span><span class="b">${c.b}</span></div>
-        <div class="v-units">
-          <span>${escapeHtml(c.aLabel)}</span>${units(c.aGames)}
-          <span>${escapeHtml(c.bLabel)}</span>${units(c.bGames)}
-        </div>
-        <div class="v-key">Win rate in %. ${c.aGames.length + c.bGames.length <= 80 ? 'Filled square = win, outline = loss.' : 'Bright = wins, dark = losses.'}</div>`
-    } else {
-      const icon = top.champion && champIds[top.champion] ? `<img class="v-heroicon" src="${PORTRAIT_BASE}/${champIds[top.champion]}.png" alt="">` : ''
-      proof = `${icon}<div class="v-bigstat nar ${clean ? 'clean' : ''}">${escapeHtml(top.stat)}</div><div class="v-key">${escapeHtml(top.sub)}</div>`
-    }
-    hero = `<section class="v-hero ${clean ? 'clean' : ''}">
-        <div>
-          <div class="v-kick">Biggest leak · ${top.repeated === true ? `happened again last ${when(top)}` : status(top).toLowerCase()}</div>
-          <h2>${escapeHtml(top.headline)}</h2>
-          <div class="v-do">${escapeHtml(top.tip)}</div>
-          ${drillLine(top)}
-        </div>
-        <div class="v-proof">${proof}</div>
-      </section>`
-  } else {
-    hero = `<section class="v-hero clean"><div><div class="v-kick">Nothing recurring</div>
-      <h2>No habit keeps showing up in your ${covered}.</h2><div class="v-do">Keep it that way.</div></div></section>`
-  }
-
-  const rows = leaks.slice(1).map((l, i) => {
-    const clean = l.repeated === false
-    return `<div class="v-lk ${clean ? 'clean' : ''}" title="${escapeHtml(l.text)}">
-        <div class="n nar">${i + 2}</div>
-        <div class="tt">${escapeHtml(l.title)} <em>${escapeHtml(l.sub)}</em></div>
-        <div class="v nar">${escapeHtml(l.stat)}</div>
-        <div class="tip">${escapeHtml(l.tip)}</div>
-        <div class="st">${status(l)}</div>
-        ${drillLine(l)}
-      </div>`
-  }).join('')
-  const legend = leaks.length > 1
-    ? `<div class="v-legend"><b class="nar">2</b> solid gold = happened again last game &nbsp;·&nbsp; <s class="nar">2</s> outlined teal = clean last game</div>` : ''
-  const looseDrill = drill?.title && !drillLeak
-    ? `<div class="v-drill solo"><b>Your drill:</b> ${escapeHtml(drill.title)}. <span>${escapeHtml(drill.detail || '')}</span></div>` : ''
-
-  // How you die: one tick per tagged death (grouped when there are a lot), worst cause in red
-  let deaths = ''
-  const tags = (t.deathTags ?? []).filter(x => x.count > 0)
-  if (t.taggedDeathsTotal > 0) {
-    const per = Math.max(1, Math.ceil(t.taggedDeathsTotal / 170))
-    const ticks = tags.map((x, i) => Array(Math.max(1, Math.round(x.count / per))).fill(`<i class="c${Math.min(i, 4)}"></i>`).join('')).join('<i class="gap"></i>')
-    deaths = `<h3>How you die <span>${t.taggedDeathsTotal} tagged deaths, ${per === 1 ? 'one tick each' : `each tick is ${per} deaths`}</span></h3>
-      <div class="v-ticks" role="img" aria-label="${tags.map(x => `${x.count} ${x.tag}`).join(', ')}">${ticks}</div>
-      <div class="v-tlab">${tags.map((x, i) => `<span class="c${Math.min(i, 4)}"><b>${x.count}</b> ${escapeHtml(x.tag)}</span>`).join('')}</div>`
-  } else {
-    deaths = `<h3>How you die</h3><p class="v-empty">Deaths are tagged after each match (you can change the tag in Post-Game). They'll show up here.</p>`
-  }
-
-  // Also in the data: the useful numbers that aren't already a leak above
+  // ── Numbers strip: what isn't already a card
   const keys = new Set(leaks.map(l => l.key))
   const sb = t.sessionBreakdown
-  const notes = []
-  if (!keys.has('pocket_gold') && t.avgGoldOnDeath != null)
-    notes.push([`${t.avgGoldOnDeath.toLocaleString('en-US')}g`, `Average unspent gold when you die. ${t.highGoldDeaths} deaths at 1,200g or more.`])
-  if (!keys.has('cs_dropoff') && t.avgEarlyCspm != null && t.avgLateCspm != null)
-    notes.push([`${t.avgEarlyCspm} → ${t.avgLateCspm}`, 'CS per minute, before and after 15 minutes.'])
-  if (!keys.has('long_sessions') && sb?.block4Plus?.wr != null && sb?.block1to3?.wr != null)
-    notes.push([`${sb.block1to3.wr}% → ${sb.block4Plus.wr}%`, `Win rate in games 1–3 of a session vs game 4 on (${sb.block1to3.wins}W–${sb.block1to3.losses}L, ${sb.block4Plus.wins}W–${sb.block4Plus.losses}L).`])
-  if (!keys.has('late_night') && sb?.daytime?.wr != null)
-    notes.push([`${sb.daytime.wr}%`, sb.lateNight.games ? `Daytime win rate, ${sb.lateNight.wr}% after 11 PM.` : `Daytime win rate (${sb.daytime.wins}W–${sb.daytime.losses}L). No late-night games yet.`])
-  if (!keys.has('pre_obj_deaths') && t.srGamesWithTelemetry > 0)
-    notes.push([String(t.preObjDeaths), 'Deaths in the 60 seconds before an objective spawned.'])
-  const notesHtml = notes.length
-    ? `<h3>Also in the data</h3><div class="v-notes">${notes.slice(0, 3).map(([v, p]) => `<div><div class="v nar">${escapeHtml(v)}</div><p>${escapeHtml(p)}</p></div>`).join('')}</div>` : ''
+  const nums = []
+  if (!keys.has('pocket_gold') && t.avgGoldOnDeath != null) nums.push([`${t.avgGoldOnDeath.toLocaleString('en-US')}g`, 'Gold on death', `${t.highGoldDeaths} deaths at 1,200g+`])
+  if (!keys.has('cs_dropoff') && t.avgEarlyCspm != null && t.avgLateCspm != null) nums.push([`${t.avgEarlyCspm}→${t.avgLateCspm}`, 'CS/min', 'before / after 15 min'])
+  if (!keys.has('long_sessions') && sb?.block1to3?.wr != null && sb?.block4Plus?.wr != null) nums.push([`${sb.block1to3.wr}→${sb.block4Plus.wr}%`, 'Session win rate', 'games 1–3 / game 4+'])
+  if (!keys.has('pre_obj_deaths') && t.srGamesWithTelemetry > 0) nums.push([String(t.preObjDeaths), 'Pre-objective deaths', 'in the 60s before a spawn'])
+  if (!keys.has('early_deaths') && t.srGamesWithTelemetry > 0) nums.push([String(t.totalEarlyDeaths), 'Deaths before 4:00', `in ${t.earlyDeathGames} of ${t.srGamesWithTelemetry} games`])
+  if (!keys.has('late_night') && sb?.daytime?.wr != null) nums.push([`${sb.daytime.wr}%`, 'Daytime win rate', sb.lateNight.games ? `${sb.lateNight.wr}% after 11 PM` : 'no late-night games'])
+  const numsHtml = nums.length ? `<div class="v-nums">${nums.slice(0, 4).map(([v, k, s]) =>
+    `<div><div class="n-v nar">${escapeHtml(v)}</div><div class="n-k">${escapeHtml(k)}</div><div class="n-s">${escapeHtml(s)}</div></div>`).join('')}</div>` : ''
 
-  // Champion pool with portraits; win rates on 1–2 games are greyed out
-  const champs = (t.champStats ?? []).slice(0, range === 20 ? 6 : 8)
-  const champsHtml = champs.length ? `<h3>Champion pool <span>${covered}</span></h3>
+  // ── How you die (left) + champion pool (right)
+  const tags = (t.deathTags ?? []).filter(x => x.count > 0)
+  let deaths
+  if (t.taggedDeathsTotal > 0) {
+    const per = Math.max(1, Math.ceil(t.taggedDeathsTotal / 120))
+    deaths = `<div class="v-panel"><div class="p-h">How you die <span>${t.taggedDeathsTotal} deaths</span></div>
+      ${tags.map((x, i) => {
+        const pct = Math.round((x.count / t.taggedDeathsTotal) * 100)
+        const ticks = Array(Math.max(1, Math.round(x.count / per))).fill('<i></i>').join('')
+        return `<div class="d-row ${i === 0 ? 'top' : ''}"><span class="d-n">${escapeHtml(x.tag)}</span><span class="d-t">${ticks}</span><span class="d-v nar">${pct}%</span></div>`
+      }).join('')}
+      <div class="p-foot">${per === 1 ? 'One tick per death.' : `One tick per ${per} deaths.`} Tags are editable in Post-Game.</div></div>`
+  } else {
+    deaths = `<div class="v-panel"><div class="p-h">How you die</div><p class="v-empty">Deaths get tagged after each match.</p></div>`
+  }
+  const champs = (t.champStats ?? []).slice(0, 6)
+  const champsHtml = `<div class="v-panel"><div class="p-h">Champion pool <span>${covered}</span></div>
     ${champs.map(c => {
       const id = champIds[c.champion]
       const pic = id ? `<img src="${PORTRAIT_BASE}/${id}.png" alt="">` : `<span class="ph">${escapeHtml(String(c.champion).slice(0, 1))}</span>`
       const thin = c.games < 3
       const wrCls = thin ? 'thin' : c.wr >= 55 ? 'good' : c.wr != null && c.wr < 45 ? 'bad' : ''
       const extra = c.undecided > 0 ? ` · ${c.undecided} no result` : ''
-      return `<div class="v-cp">${pic}<div class="nm">${escapeHtml(c.champion)}</div>
-        <div class="g">${c.wins}W–${c.losses}L${c.games > 1 ? ` · ${c.games} games` : ''}${extra}</div>
-        <div class="w nar ${wrCls}">${c.wr != null ? c.wr + '%' : '—'}</div>
-        <div class="kda">${c.avgK} / ${c.avgD} / ${c.avgA}</div></div>`
-    }).join('')}
-    <div class="v-foot">Win rates on 1–2 games are greyed out: too few games to mean much yet.</div>` : ''
+      return `<div class="v-cp">${pic}<div class="cp-mid"><div class="nm">${escapeHtml(c.champion)}</div><div class="g">${c.wins}W–${c.losses}L${extra} · ${c.avgK}/${c.avgD}/${c.avgA}</div></div>
+        <div class="w nar ${wrCls}">${c.wr != null ? c.wr + '%' : '—'}</div></div>`
+    }).join('') || '<p class="v-empty">No games yet.</p>'}
+    <div class="p-foot">Grey = fewer than 3 games.</div></div>`
 
-  el.innerHTML = `<div class="v-trends">${head}${hero}${rows}${legend}${looseDrill}${deaths}${notesHtml}${champsHtml}</div>`
-  el.querySelectorAll('.v-cp img, .v-heroicon').forEach(img => img.addEventListener('error', () => {
+  el.innerHTML = `<div class="v-board">${head}${cards}${drillLine}${numsHtml}<div class="v-two">${deaths}${champsHtml}</div></div>`
+  el.querySelectorAll('.v-cp img').forEach(img => img.addEventListener('error', () => {
     const ph = document.createElement('span'); ph.className = 'ph'; ph.textContent = img.closest('.v-cp')?.querySelector('.nm')?.textContent?.slice(0, 1) || '?'
     img.replaceWith(ph)
   }))

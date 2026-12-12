@@ -398,3 +398,7 @@ body.menu-collapsed #game-bar, body.menu-collapsed #waiting-screen { padding-rig
 body.clickthrough.collapsed #drag-grip { background: var(--bg-2); }
 #ctrl-tab { background: var(--bg-1); border-left: 1px solid var(--rule-2); color: var(--mute); }
 #ctrl-tab:hover { background: var(--bg-2); color: var(--ink); }
+/* breathing room between the drag grip / menu and the bar's content */
+#waiting-screen, #game-bar { padding-left: 18px; }
+body.clickthrough #game-bar, body.clickthrough #waiting-screen { padding-left: 36px; }
+body.clickthrough #jg-zone { padding-left: 4px; }

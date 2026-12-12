@@ -16,8 +16,9 @@
   --faint: #75746f;
   --rule: #2a2a2b;
   --rule-2: #3a3a3b;
-  --gold: #f3c66f;
-  --teal: #00dec9;
+  --gold: #f3c66f;            /* brand accent */
+  --amber: #ffa53a;           /* warning: it happened again / missed */
+  --teal: #00dec9;            /* good: done right / clean / on */
   --red: #ff5c70;
   --green: #6fd59a;
 
